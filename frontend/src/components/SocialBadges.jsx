@@ -45,10 +45,26 @@ export default function SocialBadges({ accounts }) {
         if (!icon) return null;
         if (!acc.profile_url && acc.current_followers === 0) return null;
 
+        const isScraped = acc.follower_source === 'scraped';
+
         const badge = (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm">
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors shadow-sm ${
+              isScraped
+                ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+            }`}
+            title={
+              isScraped
+                ? `Live verified follower count (scraped ${acc.last_scraped_at || ''})`
+                : 'Self-reported follower count from sheet'
+            }
+          >
             {icon}
             {acc.current_followers > 0 && <span>{formatBadgeCount(acc.current_followers)}</span>}
+            {isScraped && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" title="Live verified" />
+            )}
           </span>
         );
 
@@ -58,7 +74,11 @@ export default function SocialBadges({ accounts }) {
             href={acc.profile_url}
             target="_blank"
             rel="noopener noreferrer"
-            title={`Open ${acc.platform} (${acc.handle || 'profile'})`}
+            title={
+              isScraped
+                ? `Open ${acc.platform} (@${acc.handle || 'profile'}) · Live verified (${acc.current_followers?.toLocaleString()} followers)`
+                : `Open ${acc.platform} (@${acc.handle || 'profile'})`
+            }
             className="no-underline"
           >
             {badge}

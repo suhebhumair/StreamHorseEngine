@@ -1,6 +1,6 @@
 StreamHorse Network Directory
 
-A sales enablement CRM and creator network directory built for StreamHorseTV. The system connects to a live, read-only Google Form responses spreadsheet, normalizes unstructured free-text responses (social handles, multi-account shorthand, impressions vs. followers, and profile URLs), aggregates combined reach metrics, and caches the cohort into a local SQLite database for instant prospecting, filtering, and sorting.
+A sales enablement CRM and creator network directory built for StreamHorseTV. The system connects to a live, read-only Google Form responses spreadsheet, normalizes unstructured free-text responses (social handles, multi-account shorthand, impressions vs. followers, and profile URLs), aggregates combined follower metrics, and caches the cohort into a local SQLite database for instant prospecting, filtering, and sorting.
 
 System Architecture
 Plaintext
@@ -28,7 +28,7 @@ streamhorse_network/
         ├── hooks/
         │   └── useEntities.js  # Data fetching & query caching
         └── components/
-            ├── MetricCards.jsx # Aggregated reach & cohort metrics
+            ├── MetricCards.jsx # Aggregated follower & cohort metrics
             ├── FilterBar.jsx   # Search & category filters
             ├── DirectoryTable.jsx # Prospecting table with sorting
             └── SocialBadges.jsx   # Platform breakdown tags
@@ -157,7 +157,7 @@ Dynamic Header Mapping: Reads column titles directly from row 0 of the sheet rat
 Shorthand Conversion: Normalizes values like 58.5K, 1.2M, and period-delimited numbers like 270.000 into integers.
 
 Available API Endpoints
-GET /api/entities: Fetches creators with reach totals and social accounts. Supports search, discipline, country, sort, and order.
+GET /api/entities: Fetches creators with follower totals and social accounts. Supports search, discipline, country, sort, and order.
 
 POST /api/sync/manual: Triggers an on-demand pull and upsert from the Google Sheet.
 

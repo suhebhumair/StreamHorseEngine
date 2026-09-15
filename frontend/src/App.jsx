@@ -20,6 +20,7 @@ export default function App() {
   const [order, setOrder] = useState('desc');
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -51,11 +52,15 @@ export default function App() {
 
   const triggerSync = async () => {
     setSyncing(true);
+    setStatusMessage('Syncing data from Google Sheet...');
     try {
       await fetch('http://localhost:5000/api/sync/manual', { method: 'POST' });
       await fetchData();
+      setStatusMessage('Sync complete! Directory updated.');
+      setTimeout(() => setStatusMessage(null), 5000);
     } catch (err) {
       alert('Sync failed: ' + err.message);
+      setStatusMessage(null);
     } finally {
       setSyncing(false);
     }
@@ -80,6 +85,13 @@ export default function App() {
           {syncing ? 'Syncing...' : 'Sync from Sheet'}
         </button>
       </header>
+
+      {statusMessage && (
+        <div className="mb-6 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-medium flex items-center justify-between">
+          <span>{statusMessage}</span>
+          <button onClick={() => setStatusMessage(null)} className="text-indigo-500 hover:text-indigo-700 font-bold ml-4">✕</button>
+        </div>
+      )}
 
       <MetricCards summary={summary} />
 

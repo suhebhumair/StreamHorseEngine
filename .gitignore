@@ -20,3 +20,7 @@ frontend/dist/
 dist/
 .DS_Store
 Thumbs.db
+
+# Any extra files
+
+*.csv

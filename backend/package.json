@@ -4,7 +4,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node -r dotenv/config src/server.js",
-    "dev": "node --watch -r dotenv/config src/server.js"
+    "dev": "node --watch -r dotenv/config src/server.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

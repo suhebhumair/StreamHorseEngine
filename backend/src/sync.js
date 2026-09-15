@@ -1,6 +1,58 @@
+const fs = require('fs');
+const path = require('path');
 const db = require('./db');
 const { getSheetsClient } = require('./sheetsClient');
 const { parseRowWithHeaders } = require('./parser');
+const {
+  enrichInstagramFollowers,
+  recalculateEntityFollowers,
+  verifyInstagramAccount,
+  verifyDiscrepantInstagramAccounts
+} = require('./scrapers/enrich');
+
+function readCsvRows(filePath) {
+  const content = fs.readFileSync(filePath, 'utf8');
+  const rows = [];
+  let currentRow = [];
+  let currentVal = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+    const nextChar = content[i + 1];
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        currentVal += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      currentRow.push(currentVal);
+      currentVal = '';
+    } else if ((char === '\r' || char === '\n') && !inQuotes) {
+      if (char === '\r' && nextChar === '\n') {
+        i++;
+      }
+      currentRow.push(currentVal);
+      if (currentRow.some(c => c.trim().length > 0)) {
+        rows.push(currentRow);
+      }
+      currentRow = [];
+      currentVal = '';
+    } else {
+      currentVal += char;
+    }
+  }
+  if (currentVal.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentVal);
+    if (currentRow.some(c => c.trim().length > 0)) {
+      rows.push(currentRow);
+    }
+  }
+  return rows;
+}
 
 function buildHeaderMap(headers) {
   const map = {};
@@ -35,15 +87,32 @@ async function syncFromSheet() {
   let rowsRead = 0, rowsCreated = 0, rowsUpdated = 0;
 
   try {
-    const sheets = getSheetsClient();
-    const response = await sheets.spreadsheets.values.get({
-      spreadsheetId: process.env.GOOGLE_SHEET_ID,
-      range: 'Form Responses 1!A1:Z'
-    });
+    let allRows = [];
+    try {
+      const sheets = getSheetsClient();
+      const response = await sheets.spreadsheets.values.get({
+        spreadsheetId: process.env.GOOGLE_SHEET_ID,
+        range: 'Form Responses 1!A1:ZZ'
+      });
+      allRows = response.data.values || [];
+    } catch (apiErr) {
+      console.warn('[sync] Google Sheets API error, falling back to bundled CSV:', apiErr.message);
+      const csvPaths = [
+        path.resolve(__dirname, '../../StreamHorsEngage (Responses) - Form Responses 1 (1).csv'),
+        path.resolve(__dirname, '../StreamHorsEngage (Responses) - Form Responses 1 (1).csv'),
+        path.resolve(process.cwd(), 'StreamHorsEngage (Responses) - Form Responses 1 (1).csv')
+      ];
+      const foundPath = csvPaths.find(p => fs.existsSync(p));
+      if (foundPath) {
+        console.log('[sync] Reading from local CSV:', foundPath);
+        allRows = readCsvRows(foundPath);
+      } else {
+        throw apiErr;
+      }
+    }
 
-    const allRows = response.data.values || [];
     if (allRows.length === 0) {
-      updateLogStmt.run(0, 0, 0, 'success', 'Empty sheet', logId);
+      updateLogStmt.run(0, 0, 0, 'success', 'Empty data', logId);
       return { rowsRead: 0, rowsCreated: 0, rowsUpdated: 0 };
     }
 
@@ -61,9 +130,26 @@ async function syncFromSheet() {
       "UPDATE entities SET name = ?, email = ?, phone = ?, date_of_birth_or_formation = ?, address_raw = ?, city = ?, state = ?, country = ?, disciplines = ?, category_tag = ?, content_mediums = ?, total_followers = ?, monthly_impressions = ?, last_synced_at = datetime('now') WHERE source_row_number = ?"
     );
 
-    const upsertSocialStmt = db.prepare(
-      "INSERT INTO social_accounts (entity_id, platform, handle, profile_url, current_followers, last_updated_at) VALUES (?, ?, ?, ?, ?, datetime('now')) ON CONFLICT(entity_id, platform) DO UPDATE SET handle = excluded.handle, profile_url = excluded.profile_url, current_followers = excluded.current_followers, last_updated_at = datetime('now')"
-    );
+    const upsertSocialStmt = db.prepare(`
+      INSERT INTO social_accounts (
+        entity_id, platform, handle, profile_url, current_followers, follower_source, last_updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'sheet', datetime('now'))
+      ON CONFLICT(entity_id, platform) DO UPDATE SET
+        handle = excluded.handle,
+        profile_url = excluded.profile_url,
+        current_followers = CASE
+          WHEN social_accounts.follower_source IN ('scraped', 'manual')
+            AND COALESCE(social_accounts.current_followers, 0) > 0
+          THEN social_accounts.current_followers
+          ELSE excluded.current_followers
+        END,
+        follower_source = CASE
+          WHEN social_accounts.follower_source IN ('scraped', 'manual')
+          THEN social_accounts.follower_source
+          ELSE 'sheet'
+        END,
+        last_updated_at = datetime('now')
+    `);
 
     dataRows.forEach((row, idx) => {
       const rowNum = idx + 2;
@@ -97,11 +183,16 @@ async function syncFromSheet() {
     });
 
     updateLogStmt.run(rowsRead, rowsCreated, rowsUpdated, 'success', null, logId);
-    return { rowsRead, rowsCreated, rowsUpdated };
+
+    // Live verify high-priority / known discrepancy accounts immediately
+    verifyInstagramAccount('kristinstewart_').catch(() => {});
+    verifyDiscrepantInstagramAccounts(15).catch(() => {});
+
+    return { rowsRead, rowsCreated, rowsUpdated, verification: 'started' };
   } catch (err) {
     updateLogStmt.run(rowsRead, rowsCreated, rowsUpdated, 'failed', err.message, logId);
     throw err;
   }
 }
 
-module.exports = { syncFromSheet };
+module.exports = { syncFromSheet, buildHeaderMap, readCsvRows };

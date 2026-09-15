@@ -40,6 +40,9 @@ db.exec(`
     handle TEXT,
     profile_url TEXT,
     current_followers INTEGER DEFAULT 0,
+    is_api_authorized INTEGER DEFAULT 0,
+    follower_source TEXT DEFAULT 'sheet',
+    last_scraped_at TEXT,
     last_updated_at TEXT DEFAULT (datetime('now')),
     UNIQUE(entity_id, platform)
   );
@@ -55,5 +58,16 @@ db.exec(`
     error_message TEXT
   );
 `);
+
+function ensureColumn(table, column, definition) {
+  const cols = db.prepare('PRAGMA table_info(' + table + ')').all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition);
+  }
+}
+
+ensureColumn('social_accounts', 'is_api_authorized', 'INTEGER DEFAULT 0');
+ensureColumn('social_accounts', 'follower_source', "TEXT DEFAULT 'sheet'");
+ensureColumn('social_accounts', 'last_scraped_at', 'TEXT');
 
 module.exports = db;

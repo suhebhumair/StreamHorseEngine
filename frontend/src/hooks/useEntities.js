@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 export function useEntities(params) {
   const [entities, setEntities] = useState([]);
   const [total, setTotal] = useState(0);
-  const [summary, setSummary] = useState({ entity_count: 0, total_reach: 0, avg_followers: 0 });
+  const [summary, setSummary] = useState({ entity_count: 0, total_followers: 0, total_reach: 0, avg_followers: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
