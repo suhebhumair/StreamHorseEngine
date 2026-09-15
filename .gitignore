@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment variables & secrets (CRITICAL)
+.env
+.env.*
+*.json
+!package*.json
+!tsconfig*.json
+
+# SQLite database files & logs
+backend/data/*.db*
+*.sqlite
+*.sqlite3
+*.log
+
+# Build artifacts & Vite
+frontend/dist/
+dist/
+.DS_Store
+Thumbs.db

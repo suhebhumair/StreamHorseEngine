@@ -1,0 +1,20 @@
+.app-shell { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+.app-header h1 { font-size: 24px; margin-bottom: 4px; }
+.app-subtitle { color: #64748b; margin-top: 0; font-size: 14px; }
+.metric-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
+.metric-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; }
+.metric-value { font-size: 28px; font-weight: 700; color: #0f172a; }
+.metric-label { color: #64748b; font-size: 13px; margin-top: 4px; text-transform: uppercase; font-weight: 600; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.filter-input, .filter-select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #fff; }
+.directory-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+.directory-table th { text-align: left; padding: 12px 16px; background: #f8fafc; font-size: 12px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; }
+.directory-table td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.entity-name { font-weight: 600; }
+.entity-email { color: #64748b; font-size: 12px; }
+.total-followers { font-weight: 700; text-align: right; }
+.badge-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge { background: #f1f5f9; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #334155; font-weight: 500; }
+.badge-empty { color: #94a3b8; font-style: italic; }
+.state-message { padding: 40px; text-align: center; color: #64748b; }
+.state-error { color: #ef4444; }

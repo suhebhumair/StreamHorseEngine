@@ -1,0 +1,127 @@
+const db = require('./db');
+const { getSheetsClient } = require('./sheetsClient');
+const { parseRowWithHeaders } = require('./parser');
+
+function buildHeaderMap(headers) {
+  const map = {};
+  headers.forEach((h, idx) => {
+    const col = String(h).toLowerCase();
+    if (col.includes('name') && !col.includes('user') && !map.name) map.name = idx;
+    else if (col.includes('email') && !map.email) map.email = idx;
+    else if (col.includes('phone') && !map.phone) map.phone = idx;
+    else if ((col.includes('birth') || col.includes('formation')) && !map.dob) map.dob = idx;
+    else if (col.includes('address') && !map.address) map.address = idx;
+    else if (col.includes('discipline') && !map.disciplines) map.disciplines = idx;
+    else if (col.includes('content medium') && !map.mediums) map.mediums = idx;
+    else if (col.includes('total followers') || col.includes('across all social')) map.total_followers = idx;
+    else if (col.includes('monthly impressions') || col.includes('average across all')) map.impressions = idx;
+    else if (col.includes('instagram')) map.instagram = idx;
+    else if (col.includes('tiktok')) map.tiktok = idx;
+    else if (col.includes('facebook')) map.facebook = idx;
+    else if (col.includes('youtube')) map.youtube = idx;
+    else if (col.includes('twitter')) map.twitter = idx;
+    else if (col.includes('podcast')) map.podcast = idx;
+    else if (col.includes('website') || col.includes('blog')) map.website = idx;
+    else if (col.includes('newsletter')) map.newsletter = idx;
+  });
+  return map;
+}
+
+async function syncFromSheet() {
+  const logStmt = db.prepare('INSERT INTO sync_log (status) VALUES (?)');
+  const updateLogStmt = db.prepare(`
+    UPDATE sync_log 
+    SET finished_at = datetime('now'), rows_read = ?, rows_created = ?, rows_updated = ?, status = ?, error_message = ?
+    WHERE id = ?
+  `);
+
+  const logResult = logStmt.run('running');
+  const logId = logResult.lastInsertRowid;
+  let rowsRead = 0, rowsCreated = 0, rowsUpdated = 0;
+
+  try {
+    const sheets = getSheetsClient();
+    const response = await sheets.spreadsheets.values.get({
+      spreadsheetId: process.env.GOOGLE_SHEET_ID,
+      range: 'Form Responses 1!A1:Z', // Fetch including Row 1 headers
+    });
+
+    const allRows = response.data.values || [];
+    if (allRows.length === 0) {
+      updateLogStmt.run(0, 0, 0, 'success', 'Empty sheet', logId);
+      return { rowsRead: 0, rowsCreated: 0, rowsUpdated: 0 };
+    }
+
+    const headers = allRows[0];
+    const headerMap = buildHeaderMap(headers);
+    const dataRows = allRows.slice(1);
+    rowsRead = dataRows.length;
+
+    const findEntityStmt = db.prepare('SELECT id FROM entities WHERE source_row_number = ?');
+    const insertEntityStmt = db.prepare(`
+      INSERT INTO entities (
+        source_row_number, name, email, phone, date_of_birth_or_formation,
+        address_raw, city, state, country, disciplines, content_mediums,
+        total_followers, monthly_impressions, last_synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
+
+    const updateEntityStmt = db.prepare(`
+      UPDATE entities SET
+        name = ?, email = ?, phone = ?, date_of_birth_or_formation = ?,
+        address_raw = ?, city = ?, state = ?, country = ?,
+        disciplines = ?, content_mediums = ?, total_followers = ?,
+        monthly_impressions = ?, last_synced_at = datetime('now')
+      WHERE source_row_number = ?
+    `);
+
+    const upsertSocialStmt = db.prepare(`
+      INSERT INTO social_accounts (entity_id, platform, handle_or_url, current_followers, last_updated_at)
+      VALUES (?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(entity_id, platform) DO UPDATE SET
+        handle_or_url = excluded.handle_or_url,
+        current_followers = excluded.current_followers,
+        last_updated_at = datetime('now')
+    `);
+
+    dataRows.forEach((row, idx) => {
+      const rowNum = idx + 2;
+      const parsed = parseRowWithHeaders(row, headerMap, rowNum);
+      const existing = findEntityStmt.get(rowNum);
+
+      let entityId;
+      if (existing) {
+        updateEntityStmt.run(
+          parsed.entity.name, parsed.entity.email, parsed.entity.phone, parsed.entity.date_of_birth_or_formation,
+          parsed.entity.address_raw, parsed.entity.city, parsed.entity.state, parsed.entity.country,
+          parsed.entity.disciplines, parsed.entity.content_mediums, parsed.entity.total_followers,
+          parsed.entity.monthly_impressions, rowNum
+        );
+        entityId = existing.id;
+        rowsUpdated++;
+      } else {
+        const res = insertEntityStmt.run(
+          rowNum, parsed.entity.name, parsed.entity.email, parsed.entity.phone, parsed.entity.date_of_birth_or_formation,
+          parsed.entity.address_raw, parsed.entity.city, parsed.entity.state, parsed.entity.country,
+          parsed.entity.disciplines, parsed.entity.content_mediums, parsed.entity.total_followers,
+          parsed.entity.monthly_impressions
+        );
+        entityId = res.lastInsertRowid;
+        rowsCreated++;
+      }
+
+      parsed.socialAccounts.forEach(acc => {
+        upsertSocialStmt.run(entityId, acc.platform, acc.handleOrUrl, acc.followers);
+      });
+    });
+
+    updateLogStmt.run(rowsRead, rowsCreated, rowsUpdated, 'success', null, logId);
+    return { rowsRead, rowsCreated, rowsUpdated };
+
+  } catch (err) {
+    updateLogStmt.run(rowsRead, rowsCreated, rowsUpdated, 'failed', err.message, logId);
+    throw err;
+  }
+}
+
+module.exports = { syncFromSheet };
