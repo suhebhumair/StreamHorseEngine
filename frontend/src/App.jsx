@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import MetricCards from './components/MetricCards';
 import DirectoryTable from './components/DirectoryTable';
 import OverrideModal from './components/OverrideModal';
+import CategorySelector from './components/CategorySelector';
 
 const CATEGORIES = [
   'All',
@@ -175,28 +176,20 @@ export default function App() {
       <MetricCards summary={summary} />
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6 items-center justify-between">
+      <div className="flex flex-col lg:flex-row gap-4 mb-6 lg:items-center justify-between">
         <input
           type="text"
           placeholder="Search creators by name, discipline, or email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full md:w-96 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="w-full lg:w-96 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
         />
-        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              className={'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ' + (
-                category === cat
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100'
-              )}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex-1 min-w-0 w-full lg:w-auto">
+          <CategorySelector
+            categories={CATEGORIES}
+            selectedCategory={category}
+            onSelectCategory={setCategory}
+          />
         </div>
       </div>
 
