@@ -327,13 +327,77 @@ function parseImpressions(text) {
   return 10000;
 }
 
+function cleanCategory(rawCategory, rawDisciplines, name) {
+  const text = `${rawDisciplines || ''} ${name || ''}`.toLowerCase();
+  const rawCat = (rawCategory || '').trim();
+
+  // 1. Equine Health & Wellness
+  if (/(massage|chiropractic|yoga|physical therapy|\bwellness\b|bodywork|acupressure|veterinary|\bfitness\b|\brehab\b)/.test(text) && !/(rescue|sanctuary|nonprofit|non-profit|foundation)/.test(text)) {
+    return { category: 'Equine Health & Wellness', source: 'auto_corrected' };
+  }
+
+  // 2. Tourism & Retreats
+  if (/(tourism|trekking|holiday|vacation|retreat|horseback tourism|tour guide|guest ranch|dude ranch)/.test(text)) {
+    return { category: 'Tourism & Retreats', source: 'auto_corrected' };
+  }
+
+  // 3. Charity, Rescue & Therapy
+  if (/(rescue|sanctuary|hippotherapy|\btherapy\b|adaptive|nonprofit|non-profit|foundation|at risk|humane|shelter)/.test(text)) {
+    return { category: 'Charity, Rescue & Therapy', source: 'auto_corrected' };
+  }
+
+  // 4. Equine Business & Products
+  if (/(auction|real estate|treats|pet treats|apparel|products?|\bsales\b|\bmodel\b|\bmodelling\b|\bbreed\b|\bbreeding\b|\btack\b)/.test(text) && !/(photography|media|magazine)/.test((name || '').toLowerCase())) {
+    return { category: 'Equine Business & Products', source: 'auto_corrected' };
+  }
+
+  // 5. Rodeo & Western Performance
+  if (/(rodeo|barrel|reining|roping|shooting|trick riding|western performance|gymkhana|cow work|mounted shooting|bull riding|prca|relay races|chuckwagons)/.test(text)) {
+    return { category: 'Rodeo & Western Performance', source: 'auto_corrected' };
+  }
+
+  // 6. Ranching & Working Equines
+  if (/(logging|\bdraft\b|draft horses?|working horses?|cattle|farrier|agriculture|mules|drafts|farming|farriery|\branch\b|\branching\b)/.test(text)) {
+    return { category: 'Ranching & Working Equines', source: 'auto_corrected' };
+  }
+
+  // 7. Media, Photography & Publishing
+  if (/(photography|videography|magazine|podcast|author|\bwriter\b|\bfilm\w*|stunt|journalist|videographer|photographer|\bvideo\w*|media)/.test(text)) {
+    return { category: 'Media, Photography & Publishing', source: 'auto_corrected' };
+  }
+
+  // 8. Sporting & Competition
+  if (/(eventing|hunter|jumper|dressage|showjumping|\bpolo\b|racing|horseball|skijoring|endurance|vaulting|flat racing|standardbred|thoroughbred|steeplechase)/.test(text)) {
+    return { category: 'Sporting & Competition', source: 'auto_corrected' };
+  }
+
+  // 9. Training & Horsemanship
+  if (/(training|\bcolt\b|liberty|horsemanship|groundwork|clinics|clicker|behaviorist|instructor|trainer)/.test(text)) {
+    return { category: 'Training & Horsemanship', source: 'auto_corrected' };
+  }
+
+  // Fallback: If rawCategory was already one of the valid 9 categories, preserve it
+  const VALID_CATEGORIES = new Set([
+    'Equine Health & Wellness',
+    'Tourism & Retreats',
+    'Charity, Rescue & Therapy',
+    'Media, Photography & Publishing',
+    'Ranching & Working Equines',
+    'Rodeo & Western Performance',
+    'Sporting & Competition',
+    'Equine Business & Products',
+    'Training & Horsemanship'
+  ]);
+
+  if (VALID_CATEGORIES.has(rawCat)) {
+    return { category: rawCat, source: 'sheet' };
+  }
+
+  return { category: 'Creator / Influencer', source: 'auto_corrected' };
+}
+
 function deriveCategory(disciplines, name) {
-  const text = `${disciplines || ''} ${name || ''}`.toLowerCase();
-  if (/rescue|sanctuary|humane|therapy|shelter|non-profit|foundation/.test(text)) return 'Charity / Rescue';
-  if (/magazine|film|photo|production|media|podcast|author|journalist/.test(text)) return 'Media / Magazine';
-  if (/rodeo|barrel|race|relay|racing|eventing|polo|jumping|showjumping|cross country|stunt/.test(text)) return 'Sporting / Event';
-  if (/trainer|training|horsemanship|liberty|dressage|reining|clinician|colt/.test(text)) return 'Training / Horsemanship';
-  return 'Creator / Influencer';
+  return cleanCategory(null, disciplines, name).category;
 }
 
 function extractPlatformAccounts(rawVal, platform) {
@@ -510,7 +574,8 @@ function parseRowWithHeaders(row, headerMap, rowIndex) {
       state: addrParts.length >= 3 ? addrParts[addrParts.length - 1] : null,
       country: addrParts.length >= 4 ? addrParts[addrParts.length - 2] : 'USA',
       disciplines: disciplines.join(', '),
-      category_tag: deriveCategory(disciplinesRaw, name),
+      category_tag: cleanCategory(null, disciplinesRaw, name).category,
+      category_source: cleanCategory(null, disciplinesRaw, name).source,
       content_mediums: contentMediums || null,
       total_followers: totalFollowers,
       monthly_impressions: parseImpressions(impressionsCol)
@@ -523,9 +588,11 @@ module.exports = {
   parseRowWithHeaders,
   parseFollowerNumber,
   parseImpressions,
+  cleanCategory,
   deriveCategory,
   extractCleanHandle,
   formatProfileUrl,
   extractPlatformAccounts,
   isInvalidHandle
 };
+

@@ -135,7 +135,16 @@ function migrateSocialAccountsProvenance() {
   `);
 }
 
+function migrateEntityCategorySource() {
+  const columns = db.prepare("PRAGMA table_info(entities)").all().map(c => c.name);
+  if (!columns.includes('category_source')) {
+    db.exec("ALTER TABLE entities ADD COLUMN category_source TEXT DEFAULT 'auto_corrected'");
+  }
+}
+
 migrateSocialAccountsConstraint();
 migrateSocialAccountsProvenance();
+migrateEntityCategorySource();
 
 module.exports = db;
+

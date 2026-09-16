@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS entities (
     state TEXT,
     country TEXT,
     disciplines TEXT,
+    category_tag TEXT DEFAULT 'Creator / Influencer',
+    category_source TEXT DEFAULT 'auto_corrected',
     content_mediums TEXT,
     gender TEXT,
     ethnicity TEXT,

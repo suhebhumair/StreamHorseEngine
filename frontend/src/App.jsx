@@ -5,10 +5,15 @@ import OverrideModal from './components/OverrideModal';
 
 const CATEGORIES = [
   'All',
-  'Charity / Rescue',
-  'Media / Magazine',
-  'Sporting / Event',
-  'Training / Horsemanship',
+  'Equine Health & Wellness',
+  'Tourism & Retreats',
+  'Charity, Rescue & Therapy',
+  'Media, Photography & Publishing',
+  'Ranching & Working Equines',
+  'Rodeo & Western Performance',
+  'Sporting & Competition',
+  'Equine Business & Products',
+  'Training & Horsemanship',
   'Creator / Influencer'
 ];
 
@@ -211,6 +216,7 @@ export default function App() {
       <OverrideModal
         isOpen={modalConfig.isOpen}
         account={modalConfig.account}
+        entity={modalConfig.entity}
         entityName={modalConfig.entity?.name}
         onClose={handleCloseEdit}
         onSave={handleAccountSaved}

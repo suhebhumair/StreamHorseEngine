@@ -72,12 +72,23 @@ router.patch('/socials/:id', async (req, res) => {
       return res.status(404).json({ error: 'Social account not found' });
     }
 
-    const { handle, current_followers, verifyNow } = req.body || {};
+    const { handle, current_followers, verifyNow, category, category_tag } = req.body || {};
     let newHandle = account.handle;
     let newUrl = account.profile_url;
     let handleSource = account.handle_source || 'sheet';
     let newFollowers = account.current_followers;
     let followerSource = account.follower_source || 'sheet';
+
+    const newCategory = category || category_tag;
+    if (newCategory) {
+      db.prepare(`
+        UPDATE entities
+        SET category_tag = ?,
+            category_source = 'manual',
+            last_synced_at = datetime('now')
+        WHERE id = ?
+      `).run(newCategory.trim(), account.entity_id);
+    }
 
     if (handle !== undefined && handle !== null) {
       const clean = String(handle).replace(/^[@#]+/, '').trim();
@@ -124,6 +135,32 @@ router.patch('/socials/:id', async (req, res) => {
       account: updatedAcc,
       entity: updatedEntity
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch('/entities/:id', async (req, res) => {
+  try {
+    const entityId = parseInt(req.params.id, 10);
+    const entity = db.prepare('SELECT * FROM entities WHERE id = ?').get(entityId);
+    if (!entity) {
+      return res.status(404).json({ error: 'Entity not found' });
+    }
+
+    const newCategory = req.body.category || req.body.category_tag;
+    if (newCategory) {
+      db.prepare(`
+        UPDATE entities
+        SET category_tag = ?,
+            category_source = 'manual',
+            last_synced_at = datetime('now')
+        WHERE id = ?
+      `).run(newCategory.trim(), entityId);
+    }
+
+    const updated = db.prepare('SELECT * FROM entities WHERE id = ?').get(entityId);
+    res.json({ status: 'success', entity: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

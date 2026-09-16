@@ -41,8 +41,16 @@ export default function DirectoryTable({ entities, sort, order, onSort, onEditAc
                 {e.email && <div className="text-xs text-slate-500 dark:text-slate-400">{e.email}</div>}
               </td>
               <td className="py-3.5 px-4">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${
+                    e.category_source === 'manual'
+                      ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 border-amber-300 dark:border-amber-800 font-semibold'
+                      : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-100 dark:border-indigo-800'
+                  }`}
+                  title={e.category_source === 'manual' ? 'Category manually locked (provenance shielded)' : 'Auto-classified from disciplines'}
+                >
                   {e.category_tag || 'Creator'}
+                  {e.category_source === 'manual' && <span className="text-[10px]" title="Manual lock">🔒</span>}
                 </span>
               </td>
               <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate" title={e.disciplines?.join(', ')}>

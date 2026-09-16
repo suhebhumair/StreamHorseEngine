@@ -121,14 +121,36 @@ async function syncFromSheet() {
     const dataRows = allRows.slice(1);
     rowsRead = dataRows.length;
 
-    const findEntityStmt = db.prepare('SELECT id FROM entities WHERE source_row_number = ?');
+    const findEntityStmt = db.prepare('SELECT id, category_tag, category_source FROM entities WHERE source_row_number = ?');
     const insertEntityStmt = db.prepare(
-      "INSERT INTO entities (source_row_number, name, email, phone, date_of_birth_or_formation, address_raw, city, state, country, disciplines, category_tag, content_mediums, total_followers, monthly_impressions, last_synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))"
+      "INSERT INTO entities (source_row_number, name, email, phone, date_of_birth_or_formation, address_raw, city, state, country, disciplines, category_tag, category_source, content_mediums, total_followers, monthly_impressions, last_synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))"
     );
 
-    const updateEntityStmt = db.prepare(
-      "UPDATE entities SET name = ?, email = ?, phone = ?, date_of_birth_or_formation = ?, address_raw = ?, city = ?, state = ?, country = ?, disciplines = ?, category_tag = ?, content_mediums = ?, total_followers = ?, monthly_impressions = ?, last_synced_at = datetime('now') WHERE source_row_number = ?"
-    );
+    const updateEntityStmt = db.prepare(`
+      UPDATE entities
+      SET name = ?,
+          email = ?,
+          phone = ?,
+          date_of_birth_or_formation = ?,
+          address_raw = ?,
+          city = ?,
+          state = ?,
+          country = ?,
+          disciplines = ?,
+          category_tag = CASE
+            WHEN category_source = 'manual' THEN category_tag
+            ELSE ?
+          END,
+          category_source = CASE
+            WHEN category_source = 'manual' THEN category_source
+            ELSE ?
+          END,
+          content_mediums = ?,
+          total_followers = ?,
+          monthly_impressions = ?,
+          last_synced_at = datetime('now')
+      WHERE source_row_number = ?
+    `);
 
     const pruneGhostSocialsStmt = db.prepare(`
       DELETE FROM social_accounts
@@ -185,8 +207,8 @@ async function syncFromSheet() {
         updateEntityStmt.run(
           parsed.entity.name, parsed.entity.email, parsed.entity.phone, parsed.entity.date_of_birth_or_formation,
           parsed.entity.address_raw, parsed.entity.city, parsed.entity.state, parsed.entity.country,
-          parsed.entity.disciplines, parsed.entity.category_tag, parsed.entity.content_mediums,
-          parsed.entity.total_followers, parsed.entity.monthly_impressions, rowNum
+          parsed.entity.disciplines, parsed.entity.category_tag, parsed.entity.category_source || 'auto_corrected',
+          parsed.entity.content_mediums, parsed.entity.total_followers, parsed.entity.monthly_impressions, rowNum
         );
         entityId = existing.id;
         rowsUpdated++;
@@ -194,8 +216,8 @@ async function syncFromSheet() {
         const res = insertEntityStmt.run(
           rowNum, parsed.entity.name, parsed.entity.email, parsed.entity.phone, parsed.entity.date_of_birth_or_formation,
           parsed.entity.address_raw, parsed.entity.city, parsed.entity.state, parsed.entity.country,
-          parsed.entity.disciplines, parsed.entity.category_tag, parsed.entity.content_mediums,
-          parsed.entity.total_followers, parsed.entity.monthly_impressions
+          parsed.entity.disciplines, parsed.entity.category_tag, parsed.entity.category_source || 'auto_corrected',
+          parsed.entity.content_mediums, parsed.entity.total_followers, parsed.entity.monthly_impressions
         );
         entityId = res.lastInsertRowid;
         rowsCreated++;

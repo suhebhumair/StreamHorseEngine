@@ -8,13 +8,27 @@ const PLATFORM_CONFIG = {
   twitter: { name: 'X / Twitter', color: '#1DA1F2', prefix: '@' }
 };
 
-export default function OverrideModal({ account, entityName, isOpen, onClose, onSave }) {
+const TAXONOMY = [
+  'Equine Health & Wellness',
+  'Tourism & Retreats',
+  'Charity, Rescue & Therapy',
+  'Media, Photography & Publishing',
+  'Ranching & Working Equines',
+  'Rodeo & Western Performance',
+  'Sporting & Competition',
+  'Equine Business & Products',
+  'Training & Horsemanship',
+  'Creator / Influencer'
+];
+
+export default function OverrideModal({ account, entity, entityName, isOpen, onClose, onSave }) {
   if (!isOpen || !account) return null;
 
   const config = PLATFORM_CONFIG[account.platform?.toLowerCase()] || { name: account.platform, color: '#6366F1', prefix: '@' };
 
   const [handle, setHandle] = useState(account.handle || '');
   const [followers, setFollowers] = useState(account.current_followers !== null && account.current_followers !== undefined ? String(account.current_followers) : '0');
+  const [category, setCategory] = useState(entity?.category_tag || 'Creator / Influencer');
   const [saving, setSaving] = useState(false);
   const [scraping, setScraping] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -56,7 +70,8 @@ export default function OverrideModal({ account, entityName, isOpen, onClose, on
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           handle: handle.trim(),
-          current_followers: followers
+          current_followers: followers,
+          category: category.trim()
         })
       });
       const data = await res.json();
@@ -86,11 +101,11 @@ export default function OverrideModal({ account, entityName, isOpen, onClose, on
                 style={{ backgroundColor: config.color }}
               />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Edit {config.name} Account
+                Edit {config.name} Account & Category
               </h3>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {entityName} · ID #{account.id}
+              {entityName || entity?.name} · Account ID #{account.id}
             </p>
           </div>
           <button
@@ -126,6 +141,27 @@ export default function OverrideModal({ account, entityName, isOpen, onClose, on
               {feedback.msg}
             </div>
           )}
+
+          {/* Industry Category Dropdown */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Industry Category
+              </label>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                {entity?.category_source === 'manual' ? 'Manual Lock 🔒' : 'Auto-Classified ⚡'}
+              </span>
+            </div>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            >
+              {TAXONOMY.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
 
           {/* Handle Input */}
           <div>

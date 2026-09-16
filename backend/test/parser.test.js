@@ -81,9 +81,9 @@ test('parseImpressions - parses impression numbers with fallback', () => {
 });
 
 test('deriveCategory - categorizes creators based on disciplines and names', () => {
-  assert.equal(deriveCategory('Horse rescue and rehabilitation shelter', 'Kindness Barn'), 'Charity / Rescue');
-  assert.equal(deriveCategory('Equestrian magazine editor and podcast host', 'Equine Media'), 'Media / Magazine');
-  assert.equal(deriveCategory('Rodeo barrel racing and showjumping', 'Cowgirl Athlete'), 'Sporting / Event');
-  assert.equal(deriveCategory('Horsemanship clinician and dressage training', 'Master Trainer'), 'Training / Horsemanship');
-  assert.equal(deriveCategory('Lifestyle vlogger and equine model', 'Creator / Influencer'), 'Creator / Influencer');
+  assert.equal(deriveCategory('Horse rescue and rehabilitation shelter', 'Kindness Barn'), 'Charity, Rescue & Therapy');
+  assert.equal(deriveCategory('Equestrian magazine editor and podcast host', 'Equine Media'), 'Media, Photography & Publishing');
+  assert.equal(deriveCategory('Rodeo barrel racing and showjumping', 'Cowgirl Athlete'), 'Rodeo & Western Performance');
+  assert.equal(deriveCategory('Horsemanship clinician and liberty training', 'Master Trainer'), 'Training & Horsemanship');
+  assert.equal(deriveCategory('Lifestyle vlogger and social content creator', 'Horse Journey'), 'Creator / Influencer');
 });
