@@ -8,7 +8,7 @@ function formatNum(n) {
   return n.toLocaleString();
 }
 
-export default function DirectoryTable({ entities, sort, order, onSort }) {
+export default function DirectoryTable({ entities, sort, order, onSort, onEditAccount }) {
   const getSortIndicator = (field) => {
     if (sort !== field) return ' ↕';
     return order === 'asc' ? ' ↑' : ' ↓';
@@ -49,7 +49,10 @@ export default function DirectoryTable({ entities, sort, order, onSort }) {
                 {e.disciplines?.length > 0 ? e.disciplines.join(', ') : '—'}
               </td>
               <td className="py-3.5 px-4">
-                <SocialBadges accounts={e.social_accounts} />
+                <SocialBadges
+                  accounts={e.social_accounts}
+                  onEditAccount={(acc) => onEditAccount && onEditAccount(acc, e)}
+                />
               </td>
               <td className="py-3.5 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 text-xs">
                 {formatNum(e.monthly_impressions)}

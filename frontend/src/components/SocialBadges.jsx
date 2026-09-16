@@ -3,7 +3,7 @@ import React from 'react';
 const ICONS = {
   instagram: (
     <svg className="w-3.5 h-3.5 fill-[#E4405F]" viewBox="0 0 24 24">
-      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441 645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
     </svg>
   ),
   tiktok: (
@@ -35,7 +35,7 @@ function formatBadgeCount(n) {
   return String(n);
 }
 
-export default function SocialBadges({ accounts }) {
+export default function SocialBadges({ accounts, onEditAccount }) {
   if (!accounts || accounts.length === 0) return <span className="text-slate-400 text-xs">—</span>;
 
   return (
@@ -43,48 +43,73 @@ export default function SocialBadges({ accounts }) {
       {accounts.map(acc => {
         const icon = ICONS[acc.platform.toLowerCase()];
         if (!icon) return null;
-        if (!acc.profile_url && acc.current_followers === 0) return null;
+        if (!acc.profile_url && (!acc.current_followers || acc.current_followers === 0)) return null;
+        if (acc.profile_url && /\/(yes|no|none|na|nil)\/?$/i.test(acc.profile_url)) return null;
 
+        const isManual = acc.follower_source === 'manual' || acc.handle_source === 'manual';
         const isScraped = acc.follower_source === 'scraped';
+        const uniqueKey = acc.id ? `acc-${acc.id}` : `${acc.platform}-${acc.handle || ''}`;
 
-        const badge = (
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors shadow-sm ${
-              isScraped
-                ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
-                : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
-            }`}
-            title={
-              isScraped
-                ? `Live verified follower count (scraped ${acc.last_scraped_at || ''})`
-                : 'Self-reported follower count from sheet'
-            }
+        let badgeStyle = 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700';
+        let tooltipText = 'Self-reported follower count from sheet';
+
+        if (isManual) {
+          badgeStyle = 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-800 font-semibold';
+          tooltipText = `Manual Override · Data Provenance Locked (Protected from sheet sync)`;
+        } else if (isScraped) {
+          badgeStyle = 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800 font-semibold';
+          tooltipText = `Live verified follower count (${acc.last_scraped_at ? 'scraped ' + acc.last_scraped_at : 'scraped'})`;
+        }
+
+        return (
+          <div
+            key={uniqueKey}
+            className={`group inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] transition-all shadow-sm border ${badgeStyle}`}
+            title={tooltipText}
           >
-            {icon}
-            {acc.current_followers > 0 && <span>{formatBadgeCount(acc.current_followers)}</span>}
-            {isScraped && (
+            {acc.profile_url ? (
+              <a
+                href={acc.profile_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-inherit no-underline hover:underline"
+              >
+                {icon}
+                {acc.current_followers > 0 && <span>{formatBadgeCount(acc.current_followers)}</span>}
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                {icon}
+                {acc.current_followers > 0 && <span>{formatBadgeCount(acc.current_followers)}</span>}
+              </span>
+            )}
+
+            {/* Status indicators */}
+            {isManual && (
+              <span className="text-[10px] leading-none" title="Data provenance locked">🔒</span>
+            )}
+            {isScraped && !isManual && (
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" title="Live verified" />
             )}
-          </span>
-        );
 
-        return acc.profile_url ? (
-          <a
-            key={acc.platform}
-            href={acc.profile_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={
-              isScraped
-                ? `Open ${acc.platform} (@${acc.handle || 'profile'}) · Live verified (${acc.current_followers?.toLocaleString()} followers)`
-                : `Open ${acc.platform} (@${acc.handle || 'profile'})`
-            }
-            className="no-underline"
-          >
-            {badge}
-          </a>
-        ) : (
-          <span key={acc.platform}>{badge}</span>
+            {/* Edit pencil trigger */}
+            {onEditAccount && acc.id && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onEditAccount(acc);
+                }}
+                className="opacity-40 group-hover:opacity-100 hover:text-indigo-600 dark:hover:text-indigo-400 p-0.5 rounded transition-opacity"
+                title={`Edit ${acc.platform} handle or follower count`}
+              >
+                <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
+            )}
+          </div>
         );
       })}
     </div>

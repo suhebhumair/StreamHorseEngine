@@ -69,18 +69,50 @@ function parseOgFollowerCount(description) {
   return rounded;
 }
 
+function extractJsonLdFollowerCount(html) {
+  if (!html || typeof html !== 'string') return null;
+  const scriptRegex = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = scriptRegex.exec(html))) {
+    try {
+      const data = JSON.parse(match[1]);
+      const checkObj = (obj) => {
+        if (!obj || typeof obj !== 'object') return null;
+        if (obj.interactionStatistic) {
+          const stats = Array.isArray(obj.interactionStatistic) ? obj.interactionStatistic : [obj.interactionStatistic];
+          for (const s of stats) {
+            if (s && s.interactionType && String(s.interactionType).includes('FollowAction') && s.userInteractionCount) {
+              const count = parseInt(s.userInteractionCount, 10);
+              if (Number.isFinite(count) && count > 0) return count;
+            }
+          }
+        }
+        if (obj.mainEntity) return checkObj(obj.mainEntity);
+        return null;
+      };
+      const res = checkObj(data);
+      if (res) return res;
+    } catch {}
+  }
+  return null;
+}
+
 const RESERVED_HANDLES = new Set([
   'instagram', 'facebook', 'tiktok', 'youtube', 'twitter', 'threads',
   'www.instagram.com', 'instagram.com', 'http', 'https', 'null', 'undefined',
-  'yes', 'no', 'is', 'can', 'with', 'also', 'user', 'profile'
+  'yes', 'no', 'true', 'false', 'is', 'can', 'with', 'also', 'user', 'profile',
+  'username', 'around', 'days', 'recommend', 'times', 'retreats', 'permonth',
+  'personal', 'personally', 'many', 'some', 'accounts', 'account', 'page'
 ]);
 
 function isLikelyHandle(handle) {
   if (!handle || typeof handle !== 'string') return false;
-  const clean = handle.replace(/^[@#]+/, '').trim().toLowerCase();
+  const clean = handle.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '').trim().toLowerCase();
+  if (clean.length < 2 || clean.length > 30) return false;
   if (clean.startsWith('http') || clean.includes('.com') || clean.includes('/')) return false;
   if (RESERVED_HANDLES.has(clean)) return false;
-  return /^[a-zA-Z0-9._]{2,30}$/.test(clean);
+  if (/^(yes|no|na|nil|none)\b/i.test(clean)) return false;
+  return /^[a-zA-Z0-9._]+$/.test(clean);
 }
 
 async function fetchProfileHtml(url, userAgent) {
@@ -94,6 +126,13 @@ async function fetchProfileHtml(url, userAgent) {
     },
     signal: AbortSignal.timeout(15000),
   });
+
+  // Check 302 Found redirect to login wall
+  if (response.url && response.url.includes('/accounts/login')) {
+    const err = new Error('Instagram login wall redirect (302)');
+    err.status = 302;
+    throw err;
+  }
 
   if (response.status === 429) {
     const err = new Error('Instagram rate limited (429)');
@@ -119,15 +158,28 @@ async function scrapeInstagramFollowers(handle) {
   for (const userAgent of USER_AGENTS) {
     try {
       const html = await fetchProfileHtml(url, userAgent);
+
+      // Check for login wall in content
+      if (html.includes('accounts/login') && html.length < 5000) {
+        lastError = new Error('Instagram login wall page');
+        continue;
+      }
+
+      // 1. Try OpenGraph meta tags
       const descriptions = extractMetaDescriptions(html);
       for (const description of descriptions) {
         const count = parseOgFollowerCount(description);
         if (count) return count;
       }
-      lastError = new Error('No follower count in OpenGraph tags');
+
+      // 2. Try JSON-LD structured data fallback
+      const jsonLdCount = extractJsonLdFollowerCount(html);
+      if (jsonLdCount) return jsonLdCount;
+
+      lastError = new Error('No follower count in OpenGraph tags or JSON-LD');
     } catch (err) {
       lastError = err;
-      if (err.status === 429) throw err;
+      if (err.status === 429 || err.status === 302) throw err;
     }
   }
 
@@ -139,5 +191,6 @@ module.exports = {
   scrapeInstagramFollowers,
   parseOgFollowerCount,
   extractMetaDescriptions,
+  extractJsonLdFollowerCount,
   isLikelyHandle,
 };

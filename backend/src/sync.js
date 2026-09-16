@@ -130,25 +130,49 @@ async function syncFromSheet() {
       "UPDATE entities SET name = ?, email = ?, phone = ?, date_of_birth_or_formation = ?, address_raw = ?, city = ?, state = ?, country = ?, disciplines = ?, category_tag = ?, content_mediums = ?, total_followers = ?, monthly_impressions = ?, last_synced_at = datetime('now') WHERE source_row_number = ?"
     );
 
-    const upsertSocialStmt = db.prepare(`
+    const pruneGhostSocialsStmt = db.prepare(`
+      DELETE FROM social_accounts
+      WHERE (handle_source IS NULL OR handle_source != 'manual')
+        AND (follower_source IS NULL OR follower_source != 'manual')
+        AND (
+          profile_url LIKE '%/yes%'
+          OR profile_url LIKE '%/no%'
+          OR profile_url LIKE '%/n/a%'
+          OR profile_url LIKE '%/na%'
+          OR profile_url LIKE '%/none%'
+          OR profile_url LIKE '%/personal%'
+          OR (handle IS NULL AND (current_followers IS NULL OR current_followers = 0))
+          OR LOWER(COALESCE(handle, '')) IN ('yes', 'no', 'true', 'false', 'n/a', 'na', 'none', 'nil', 'username', 'around', 'days', 'recommend', 'retreats', 'permonth', 'personal', 'personally', 'times')
+          OR LOWER(COALESCE(handle, '')) GLOB '[0-9]*[kmKM]'
+          OR LOWER(COALESCE(handle, '')) GLOB '[0-9]*[mM][iI]'
+        )
+    `);
+
+    const findExistingSocialStmt = db.prepare(`
+      SELECT * FROM social_accounts
+      WHERE entity_id = ? AND platform = ? AND (handle = ? OR sheet_handle = ?)
+    `);
+
+    const findExistingNullHandleStmt = db.prepare(`
+      SELECT * FROM social_accounts
+      WHERE entity_id = ? AND platform = ? AND (handle IS NULL OR handle = '')
+    `);
+
+    const updateSocialStmt = db.prepare(`
+      UPDATE social_accounts
+      SET handle = ?,
+          sheet_handle = ?,
+          profile_url = ?,
+          current_followers = ?,
+          follower_source = ?,
+          last_updated_at = datetime('now')
+      WHERE id = ?
+    `);
+
+    const insertSocialStmt = db.prepare(`
       INSERT INTO social_accounts (
-        entity_id, platform, handle, profile_url, current_followers, follower_source, last_updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'sheet', datetime('now'))
-      ON CONFLICT(entity_id, platform) DO UPDATE SET
-        handle = excluded.handle,
-        profile_url = excluded.profile_url,
-        current_followers = CASE
-          WHEN social_accounts.follower_source IN ('scraped', 'manual')
-            AND COALESCE(social_accounts.current_followers, 0) > 0
-          THEN social_accounts.current_followers
-          ELSE excluded.current_followers
-        END,
-        follower_source = CASE
-          WHEN social_accounts.follower_source IN ('scraped', 'manual')
-          THEN social_accounts.follower_source
-          ELSE 'sheet'
-        END,
-        last_updated_at = datetime('now')
+        entity_id, platform, handle, sheet_handle, profile_url, current_followers, handle_source, follower_source, last_updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'sheet', 'sheet', datetime('now'))
     `);
 
     dataRows.forEach((row, idx) => {
@@ -178,15 +202,65 @@ async function syncFromSheet() {
       }
 
       parsed.socialAccounts.forEach(acc => {
-        upsertSocialStmt.run(entityId, acc.platform, acc.handle, acc.profile_url, acc.followers);
+        let existingAcc = acc.handle
+          ? findExistingSocialStmt.get(entityId, acc.platform, acc.handle, acc.handle)
+          : findExistingNullHandleStmt.get(entityId, acc.platform);
+
+        if (existingAcc) {
+          // Sync Shield: Protect manual locks and live scraped counts
+          const finalHandle = existingAcc.handle_source === 'manual' ? existingAcc.handle : acc.handle;
+          const finalSheetHandle = acc.handle || existingAcc.sheet_handle;
+          const finalProfileUrl = existingAcc.handle_source === 'manual' ? existingAcc.profile_url : acc.profile_url;
+
+          let finalFollowers = acc.followers;
+          let finalSource = 'sheet';
+
+          if (existingAcc.follower_source === 'manual') {
+            finalFollowers = existingAcc.current_followers;
+            finalSource = 'manual';
+          } else if (existingAcc.follower_source === 'scraped' && existingAcc.current_followers > 0) {
+            finalFollowers = existingAcc.current_followers;
+            finalSource = 'scraped';
+          }
+
+          updateSocialStmt.run(
+            finalHandle,
+            finalSheetHandle,
+            finalProfileUrl,
+            finalFollowers,
+            finalSource,
+            existingAcc.id
+          );
+        } else {
+          try {
+            insertSocialStmt.run(
+              entityId,
+              acc.platform,
+              acc.handle,
+              acc.handle,
+              acc.profile_url,
+              acc.followers
+            );
+          } catch (insertErr) {
+            // In case of unique constraint conflict with another existing handle
+            console.warn('[sync] Could not insert social account:', acc, insertErr.message);
+          }
+        }
       });
+
+      // Synchronize entity total followers with the sum of social accounts
+      recalculateEntityFollowers(entityId);
     });
+
+    // Prune legacy ghost accounts and placeholder records
+    pruneGhostSocialsStmt.run();
 
     updateLogStmt.run(rowsRead, rowsCreated, rowsUpdated, 'success', null, logId);
 
-    // Live verify high-priority / known discrepancy accounts immediately
-    verifyInstagramAccount('kristinstewart_').catch(() => {});
-    verifyDiscrepantInstagramAccounts(15).catch(() => {});
+    // Live verify high-priority discrepancy accounts across YouTube, TikTok, Instagram
+    verifyDiscrepantInstagramAccounts(10).catch(() => {});
+    const { verifyDiscrepantAccounts } = require('./scrapers/enrich');
+    verifyDiscrepantAccounts(['youtube', 'tiktok', 'instagram'], 20).catch(() => {});
 
     return { rowsRead, rowsCreated, rowsUpdated, verification: 'started' };
   } catch (err) {

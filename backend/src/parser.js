@@ -1,3 +1,40 @@
+const JUNK_WORDS = new Set([
+  'yes', 'no', 'true', 'false', 'n/a', 'na', 'none', 'nil', 'unkn', 'unknown',
+  'username', 'user', 'around', 'days', 'day', 'recommend', 'recommended',
+  'times', 'retreats', 'retreat', 'permonth', 'personal', 'personally',
+  'many', 'some', 'account', 'accounts', 'only', 'just', 'more', 'less',
+  'stats', 'above', 'below', 'page', 'pages', 'channel', 'channels',
+  'profile', 'profiles', 'link', 'links', 'handle', 'handles', 'instagram',
+  'tiktok', 'facebook', 'youtube', 'twitter', 'threads', 'http', 'https',
+  'followers', 'follower', 'views', 'impressions', 'monthly', 'average',
+  'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had',
+  'do', 'does', 'did', 'the', 'a', 'an', 'and', 'or', 'but', 'if', 'because',
+  'as', 'until', 'while', 'of', 'at', 'by', 'for', 'with', 'about', 'against',
+  'between', 'into', 'through', 'during', 'before', 'after', 'above', 'below',
+  'to', 'from', 'up', 'down', 'in', 'out', 'on', 'off', 'over', 'under', 'again',
+  'further', 'then', 'once', 'here', 'there', 'when', 'where', 'why', 'how',
+  'all', 'any', 'both', 'each', 'few', 'more', 'most', 'other', 'some', 'such',
+  'nor', 'not', 'own', 'same', 'so', 'than', 'too', 'very', 'can',
+  'will', 'don', 'should', 'now', 'getting', 'back', 'started', 'starting',
+  'position', 'manager', 'horses', 'horse', 'posting', 'portfolio', 'clients',
+  'reach', 'total', 'including', 'email', 'marketing', 'starr',
+  'equinium', 'spots', 'market', 'sure', 'together', 'new', 'old', 'check',
+  'our', 'my', 'their', 'your', 'his', 'her', 'its', 'us', 'me', 'them',
+  'swing', 'things', 'work', 'working', 'need', 'stat', 'views/mo',
+  'gmail', 'hotmail', 'yahoo', 'outlook', 'icloud', 'aol'
+]);
+
+function isInvalidHandle(handle) {
+  if (!handle || typeof handle !== 'string') return true;
+  const clean = handle.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '').trim().toLowerCase();
+  if (clean.length < 2 || clean.length > 30) return true;
+  if (JUNK_WORDS.has(clean)) return true;
+  if (/^(yes|no|na|nil|none)\b/i.test(clean)) return true;
+  if (/^\d+(?:[.,]\d+)?\s*(?:k|m|b|mi|mil|milhões|millones)?$/i.test(clean)) return true;
+  if (!/^[a-zA-Z0-9._]+$/.test(clean)) return true;
+  return false;
+}
+
 function extractCleanHandle(text, platform) {
   if (!text || typeof text !== 'string') return null;
   const trimmed = text.trim();
@@ -6,42 +43,28 @@ function extractCleanHandle(text, platform) {
   if (['n/a', 'na', 'none', 'no', '-', 'nil', 'not really', 'not active', 'not currently', 'private', 'personal', 'unknown', '0', '/'].includes(lower)) {
     return null;
   }
-
-  // Common noise / non-handle words
-  const skipWords = new Set([
-    'yes', 'no', 'have', 'followers', 'follower', 'subs', 'subscribers', 'views', 'view',
-    'impressions', 'monthly', 'average', 'approximately', 'approx', 'about',
-    'page', 'account', 'handle', 'and', 'on', 'per', 'month', 'k', 'm', 'plus',
-    'not', 'only', 'just', 'time', 'was', 'left', 'idea', 'people', 'personal',
-    'yea', 'yeah', 'the', 'my', 'our', 'their', 'fb', 'ig', 'yt', 'tt',
-    'instagram', 'tiktok', 'facebook', 'youtube', 'twitter', 'yet', 'anymore',
-    'got', 'actually', 'now', 'since', 'became', 'happy', 'made', 'used', 'unused',
-    'planning', 'partner', 'friends', 'dm', 'contact', 'sorry', 'want', 'speak',
-    'call', 'set', 'up', 'hacked', 'access', 'currently', 'very', 'active',
-    'inactive', 'sure', 'unsure', 'together', 'both', 'all', 'new', 'old', 'see', 'check',
-    'out', 'link', 'links', 'url', 'site', 'channel', 'many', 'lots', 'varies', 'fluctuates',
-    'so', 'to', 'in', 'is', 'it', 'at', 'as', 'be', 'by', 'do', 'if', 'me', 'of', 'or', 'us', 'we', 'an', 'am',
-    'can', 'could', 'will', 'would', 'should', 'shall', 'may', 'might', 'must',
-    'recently', 'somewhat', 'moment', 'you', 'your', 'yours', 'with', 'without', 'also',
-    'portfolio', 'overly', 'getting', 'get', 'gotten', 'take', 'took', 'saw', 'seen', 'send', 'sent',
-    'looking', 'look', 'here', 'there', 'where', 'when', 'why', 'how', 'what', 'who', 'which',
-    'that', 'this', 'these', 'those', 'from', 'into', 'onto', 'upon', 'above', 'below', 'under',
-    'over', 'through', 'between', 'before', 'after', 'during', 'while', 'user', 'none', 'nothing',
-    'anything', 'everything', 'something', 'someone', 'anyone', 'everyone', 'nobody', 'somebody',
-    'daily', 'weekly', 'annually', 'yearly', 'private', 'public', 'business', 'creator', 'influencer',
-    'min', 'max', 'more', 'less', 'engagements', 'interactions', 'posts', 'following'
-  ]);
-
-  // 1. Look for explicit @handle anywhere in the string first
-  const explicitAt = trimmed.match(/@([a-zA-Z0-9._]{2,30})\b/);
-  if (explicitAt) {
-    const candidate = explicitAt[1].toLowerCase();
-    if (!skipWords.has(candidate) && !['gmail', 'hotmail', 'yahoo', 'outlook', 'icloud', 'aol'].includes(candidate)) {
-      return explicitAt[1];
-    }
+  if (/^(yes|no|na|nil|none|true|false)\.?$/i.test(trimmed)) {
+    return null;
   }
 
-  // 2. Normalize and check for URLs
+  // 1. Explicit patterns like "Lanybiird is the username" or "user jshorsemanship_"
+  const userIsMatch = trimmed.match(/([a-zA-Z0-9._]{2,30})\s+is\s+(?:the\s+)?(?:username|handle|account|page)\b/i);
+  if (userIsMatch && !isInvalidHandle(userIsMatch[1])) {
+    return userIsMatch[1].replace(/^[@#]+/, '');
+  }
+
+  const isUserMatch = trimmed.match(/(?:username|user|handle)\s+(?:is\s+)?[:=-]?\s*@?([a-zA-Z0-9._]{2,30})\b/i);
+  if (isUserMatch && !isInvalidHandle(isUserMatch[1])) {
+    return isUserMatch[1].replace(/^[@#]+/, '');
+  }
+
+  // 2. Explicit @handle anywhere in the string
+  const explicitAt = trimmed.match(/@([a-zA-Z0-9._]{2,30})\b/);
+  if (explicitAt && !isInvalidHandle(explicitAt[1])) {
+    return explicitAt[1];
+  }
+
+  // 3. Normalize and check for URLs
   const urlPattern = /(?:https?:\/\/|www\.|(?:instagram|tiktok|facebook|youtube|twitter|x)\.com\/)[^\s,]+/i;
   const urlMatch = trimmed.match(urlPattern);
   if (urlMatch) {
@@ -60,43 +83,52 @@ function extractCleanHandle(text, platform) {
 
         // Facebook special path: /people/Username/12345
         if (segLower === 'people' && segments.length > 1) {
-          return segments[1];
+          if (!isInvalidHandle(segments[1])) return segments[1];
         }
         // TikTok special path: /discover/username
         if (segLower === 'discover' && segments.length > 1) {
-          return segments[1];
+          if (!isInvalidHandle(segments[1])) return segments[1];
         }
 
         const skipSegments = ['p', 'reel', 'reels', 'tv', 'stories', 'watch', 'share', 'profile.php', 'discover', 'explore'];
         if (!skipSegments.includes(segLower)) {
-          // If it's a YouTube channel URL, return the full channel link
           if (host.includes('youtube.com') && (segLower === 'channel' || segLower === 'c' || segLower === 'user')) {
             return rawUrl;
           }
-          if (/^[a-zA-Z0-9._]{2,30}$/.test(seg) && !skipWords.has(segLower)) {
+          if (!isInvalidHandle(seg)) {
             return seg;
           }
         }
       }
-      return null;
     } catch {}
   }
 
-  // 3. Tokenize words, filtering out conversational noise
+  // 4. Domains like life_equestrian.net
+  const domainMatch = trimmed.match(/([a-zA-Z0-9._]{2,30})\.(?:net|org|com|co|de|io|tv|se)\b/i);
+  if (domainMatch && !isInvalidHandle(domainMatch[1])) {
+    return domainMatch[1];
+  }
+
+  // 5. Explicit handle followed by follower count: e.g. "cathywoodsyoga around 1500"
+  const handleFollowersMatch = trimmed.match(/^([a-zA-Z0-9._]{3,30})\s+(?:around|about|has|with|at)?\s*\d+/i);
+  if (handleFollowersMatch && !isInvalidHandle(handleFollowersMatch[1])) {
+    return handleFollowersMatch[1];
+  }
+
+  // 6. Tokenize words for short strings (under 4 tokens), filtering out conversational noise
   const tokens = trimmed.split(/[\s,;:()/-]+/).filter(Boolean);
-  // Iterate from end to start to prefer handles written at the end of explanations (e.g. "... Leah_horseball")
-  for (let i = tokens.length - 1; i >= 0; i--) {
-    const token = tokens[i];
-    const cleanToken = token.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '');
-    const tokLower = cleanToken.toLowerCase();
+  if (tokens.length <= 3) {
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      const token = tokens[i];
+      const cleanToken = token.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '');
+      if (/^\d+(\.\d+)?[kKmMbB]?\+?$/.test(cleanToken)) continue;
+      if (isInvalidHandle(cleanToken)) continue;
+      if (cleanToken.startsWith('http') || cleanToken.startsWith('www')) continue;
+      if (cleanToken.includes('.com') || cleanToken.includes('.org') || cleanToken.includes('.net') || cleanToken.includes('.de')) continue;
 
-    if (/^\d+(\.\d+)?[kKmMbB]?\+?$/.test(cleanToken)) continue;
-    if (skipWords.has(tokLower)) continue;
-    if (tokLower.startsWith('http') || tokLower.startsWith('www')) continue;
-    if (tokLower.includes('.com') || tokLower.includes('.org') || tokLower.includes('.net') || tokLower.includes('.de')) continue;
-
-    if (/^[a-zA-Z0-9._]{3,30}$/.test(cleanToken)) {
-      return cleanToken;
+      if (/^[a-zA-Z0-9._]{3,30}$/.test(cleanToken)) {
+        return cleanToken;
+      }
     }
   }
 
@@ -104,11 +136,13 @@ function extractCleanHandle(text, platform) {
 }
 
 function formatProfileUrl(cleanHandle, platform) {
-  if (!cleanHandle) return null;
+  if (!cleanHandle || typeof cleanHandle !== 'string') return null;
   const trimmed = cleanHandle.trim();
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
 
-  const clean = trimmed.replace(/^@+/, '');
+  const clean = trimmed.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '').trim();
+  if (isInvalidHandle(clean)) return null;
+
   switch (platform) {
     case 'instagram': return 'https://www.instagram.com/' + clean + '/';
     case 'tiktok': return 'https://www.tiktok.com/@' + clean;
@@ -185,10 +219,9 @@ function parseFollowerNumber(text, isPlatformCell = false) {
 
   // European thousand separator: 43.500 -> 43500, 270.000 -> 270000 (when exactly 3 digits follow dot)
   clean = clean.replace(/(\d+)\.(\d{3})\b(?!\s*[kKmMbB])/g, '$1$2');
-  clean = clean.replace(/,/g, '').trim();
 
   const toNum = (numStr, mult) => {
-    let val = parseFloat(numStr);
+    let val = parseFloat(numStr.replace(/,/g, ''));
     if (isNaN(val)) return 0;
     const m = (mult || '').toUpperCase();
     if (m === 'K') val *= 1_000;
@@ -198,23 +231,29 @@ function parseFollowerNumber(text, isPlatformCell = false) {
   };
 
   // 1. Explicit number before followers: e.g. "290,000 followers", "149k followers"
-  const numFirstMatch = clean.match(/(\d+(?:\.\d+)?)\s*([kKmMbB])?\s*(?:\+|plus)?\s*(?:followers|subs|subscribers|members|fans)\b/i);
+  const numFirstMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*([kKmMbB])?\s*(?:\+|plus)?\s*(?:followers|subs|subscribers|members|fans)\b/i);
   if (numFirstMatch) {
     return toNum(numFirstMatch[1], numFirstMatch[2]);
   }
 
   // 2. Explicit word before number: e.g. "Followers 4,441", "Followers: 32.2k"
-  const wordFirstMatch = clean.match(/(?:followers|subs|subscribers|members|fans)\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*([kKmMbB])?\b/i);
+  const wordFirstMatch = clean.match(/(?:followers|subs|subscribers|members|fans)\s*[:=-]?\s*([\d,]+(?:\.\d+)?)\s*([kKmMbB])?\b/i);
   if (wordFirstMatch) {
     return toNum(wordFirstMatch[1], wordFirstMatch[2]);
   }
 
-  // 3. Strip impressions / views / accounts reached / likes / engagements so only follower numbers remain
+  // 3. Remove impression clauses carefully without consuming preceding numbers
+  // E.g. "15,000, average is in the million mark" -> removes ", average is in the million mark"
   let noImpressions = clean;
-  noImpressions = noImpressions.replace(/(?:impressions?|views?|reached|accounts reached|reach|vues?|views\s*\/mo|likes?|ratings?|de vues(?:\s*par\s*mois)?|engagements?|interactions?|people viewing|viewing)\s*[:=-]?\s*(\d+(?:\.\d+)?\s*[kKmMbB]?(?:\s*-\s*\d+(?:\.\d+)?\s*[kKmMbB]?)?)/gi, ' ');
-  noImpressions = noImpressions.replace(/(\d+(?:\.\d+)?\s*[kKmMbB]?(?:\s*-\s*\d+(?:\.\d+)?\s*[kKmMbB]?)?)\s*(?:monthly\s*)?(?:impressions?|views?|reached|accounts reached|reach|vues?|likes?|ratings?|de vues(?:\s*par\s*mois)?|engagements?|interactions?|people viewing|viewing|on average|average)/gi, ' ');
-  noImpressions = noImpressions.replace(/(?:between|fluctuates between|average)\s*(\d+(?:\.\d+)?\s*[kKmMbB]?(?:\s*-\s*\d+(?:\.\d+)?\s*[kKmMbB]?)?)/gi, ' ');
-  noImpressions = noImpressions.replace(/(\d+(?:\.\d+)?\s*[kKmMbB]?)\s*(?:people viewing|viewing)\b[^\n.,]*/gi, ' ');
+  noImpressions = noImpressions.replace(/\b\d+(?:,\d{3})*(?:\.\d+)?\s*[kKmMbB]?\s+(?:on average|average)\b/gi, ' ');
+  noImpressions = noImpressions.replace(/(?:,\s*)?(?:average|on average)\s+(?:is\s+)?(?:in the\s+)?(?:between\s+)?[\d.]*\s*(?:million|millions|thousand|thousands|[kKmMbB])?\s*(?:mark)?\b[^\n.,]*/gi, ' ');
+  noImpressions = noImpressions.replace(/(?:impressions?|views?|reached|accounts reached|reach|vues?|views\s*\/mo|likes?|ratings?|de vues(?:\s*par\s*mois)?|engagements?|interactions?|people viewing|viewing)\s*[:=-]?\s*[\d,]+(?:\.\d+)?\s*[kKmMbB]?(?:\s*-\s*[\d,]+(?:\.\d+)?\s*[kKmMbB]?)?/gi, ' ');
+  noImpressions = noImpressions.replace(/[\d,]+(?:\.\d+)?\s*[kKmMbB]?\s*(?:monthly\s*)?(?:impressions?|views?|reached|accounts reached|reach|vues?|likes?|ratings?|de vues(?:\s*par\s*mois)?|engagements?|interactions?|people viewing|viewing)\b/gi, ' ');
+  noImpressions = noImpressions.replace(/(?:between|fluctuates between)\s*[\d,]+(?:\.\d+)?\s*[kKmMbB]?(?:\s*-\s*[\d,]+(?:\.\d+)?\s*[kKmMbB]?)?/gi, ' ');
+  noImpressions = noImpressions.replace(/[\d,]+(?:\.\d+)?\s*[kKmMbB]?\s*(?:people viewing|viewing)\b[^\n.,]*/gi, ' ');
+
+  // Now safely remove commas
+  noImpressions = noImpressions.replace(/,/g, '').trim();
 
   // 4. For Col 8 general sum: check for multi-platform breakdowns like "51k on tiktok, 13.4k on instagram, 8k on FB"
   if (!isPlatformCell) {
@@ -297,6 +336,70 @@ function deriveCategory(disciplines, name) {
   return 'Creator / Influencer';
 }
 
+function extractPlatformAccounts(rawVal, platform) {
+  if (!rawVal || typeof rawVal !== 'string') return [];
+  const trimmed = rawVal.trim();
+  if (!trimmed) return [];
+
+  // 1. Check for multiple @handles (e.g. "@outsidetheturn ... @thesdcowgirl ...")
+  const atMatches = [...trimmed.matchAll(/@([a-zA-Z0-9._]{2,30})\b/g)];
+  if (atMatches.length > 1) {
+    const accounts = [];
+    for (let i = 0; i < atMatches.length; i++) {
+      const match = atMatches[i];
+      const handle = match[1];
+      if (isInvalidHandle(handle)) continue;
+
+      const startIdx = match.index;
+      const nextMatch = atMatches[i + 1];
+      const endIdx = nextMatch ? nextMatch.index : trimmed.length;
+      const snippet = trimmed.slice(startIdx, endIdx);
+
+      // Look for follower numbers specifically after the handle name in the snippet
+      let followers = 0;
+      const afterHandle = snippet.slice(snippet.indexOf(handle) + handle.length);
+
+      // Look for follower numbers in afterHandle (e.g. "3900+ followers", " 53k+", "(10.1k)")
+      const explicitF = afterHandle.match(/([\d,]+(?:\.\d+)?)\s*([kKmMbB])?\s*(?:\+|plus)?\s*(?:followers|subs|subscribers)\b/i);
+      if (explicitF) {
+        followers = parseFollowerNumber(explicitF[0], false);
+      } else {
+        const cleanAfter = afterHandle.replace(/(?:impressions?|views?|reached|accounts reached)\s*[:=-]?\s*[\d,]+(?:\.\d+)?[kKmMbB]?/gi, '');
+        const shortMatch = cleanAfter.match(/[(:=]?\s*([\d,]+(?:\.\d+)?)\s*([kKmMbB])?\+?\s*[)]?/);
+        if (shortMatch) {
+          const parsed = parseFollowerNumber(shortMatch[0], false);
+          if (parsed >= 10 && parsed <= 50_000_000) followers = parsed;
+        }
+      }
+
+      const url = formatProfileUrl(handle, platform);
+      accounts.push({
+        platform,
+        handle,
+        profile_url: url,
+        followers
+      });
+    }
+    if (accounts.length > 0) return accounts;
+  }
+
+  // 2. Single account extraction
+  const cleanHandle = extractCleanHandle(rawVal, platform);
+  const followers = parseFollowerNumber(rawVal, true);
+  const url = cleanHandle ? formatProfileUrl(cleanHandle, platform) : null;
+
+  if (cleanHandle || followers > 0) {
+    return [{
+      platform,
+      handle: cleanHandle || null,
+      profile_url: url,
+      followers
+    }];
+  }
+
+  return [];
+}
+
 function parseRowWithHeaders(row, headerMap, rowIndex) {
   const getCol = (key) => {
     const idx = headerMap[key];
@@ -325,24 +428,39 @@ function parseRowWithHeaders(row, headerMap, rowIndex) {
   for (const p of platforms) {
     const rawVal = getCol(p.key);
     if (!rawVal) continue;
-    const cleanHandle = extractCleanHandle(rawVal, p.platform);
-    const followers = parseFollowerNumber(rawVal, true);
-    const url = cleanHandle ? formatProfileUrl(cleanHandle, p.platform) : null;
+    const accounts = extractPlatformAccounts(rawVal, p.platform);
+    accounts.forEach(acc => socialAccounts.push(acc));
+  }
 
-    if (cleanHandle || followers > 0 || url) {
-      socialAccounts.push({
-        platform: p.platform,
-        handle: cleanHandle,
-        profile_url: url,
-        followers
-      });
+  // Platform breakdown in totalFollowersCol (e.g. "12k Facebook, 4k Instagram")
+  if (totalFollowersCol) {
+    const col8Breakdowns = [
+      ...totalFollowersCol.matchAll(/(?:(\d+(?:\.\d+)?\s*[kKmMbB]?)\s*(?:on\s+)?(facebook|fb|instagram|ig|tiktok|tt|youtube|yt|twitter)\b)|(?:(facebook|fb|instagram|ig|tiktok|tt|youtube|yt|twitter)\b[:=-]?\s*(\d+(?:\.\d+)?\s*[kKmMbB]?))/gi)
+    ];
+    for (const b of col8Breakdowns) {
+      const numStr = b[1] || b[4];
+      const platStr = (b[2] || b[3] || '').toLowerCase();
+      let targetPlat = null;
+      if (platStr === 'instagram' || platStr === 'ig') targetPlat = 'instagram';
+      else if (platStr === 'facebook' || platStr === 'fb') targetPlat = 'facebook';
+      else if (platStr === 'tiktok' || platStr === 'tt') targetPlat = 'tiktok';
+      else if (platStr === 'youtube' || platStr === 'yt') targetPlat = 'youtube';
+      else if (platStr === 'twitter') targetPlat = 'twitter';
+
+      if (targetPlat && numStr) {
+        const val = parseFollowerNumber(numStr, false);
+        const matchAcc = socialAccounts.find(s => s.platform === targetPlat);
+        if (matchAcc && matchAcc.followers === 0 && val > 0) {
+          matchAcc.followers = val;
+        }
+      }
     }
   }
 
   const calculatedSum = socialAccounts.reduce((acc, s) => acc + s.followers, 0);
   const generalSum = parseFollowerNumber(totalFollowersCol, false);
 
-  // If individual social accounts didn't provide followers, attribute generalSum
+  // If individual accounts didn't provide followers or had residual followers
   if (calculatedSum === 0 && generalSum > 0) {
     if (socialAccounts.length === 1) {
       socialAccounts[0].followers = generalSum;
@@ -356,9 +474,15 @@ function parseRowWithHeaders(row, headerMap, rowIndex) {
         ig.followers = generalSum;
       }
     }
+  } else if (generalSum > calculatedSum && socialAccounts.some(s => s.followers === 0)) {
+    // Distribute residual followers to platform account with 0 followers
+    const zeroAcc = socialAccounts.find(s => s.platform === 'instagram' && s.followers === 0)
+      || socialAccounts.find(s => s.followers === 0);
+    if (zeroAcc) {
+      zeroAcc.followers = generalSum - calculatedSum;
+    }
   } else if (generalSum >= 1000 && calculatedSum > generalSum * 3) {
-    // Sanity check: platform sum is > 3x the creator's explicit Col 8 total across all social platforms.
-    // Find outlier platform account that exceeds generalSum * 2
+    // Sanity check: platform sum is > 3x the creator's explicit Col 8 total
     const outlier = socialAccounts.find(s => s.followers > generalSum * 2);
     if (outlier) {
       const otherSum = socialAccounts.filter(s => s !== outlier).reduce((acc, s) => acc + s.followers, 0);
@@ -401,5 +525,7 @@ module.exports = {
   parseImpressions,
   deriveCategory,
   extractCleanHandle,
-  formatProfileUrl
+  formatProfileUrl,
+  extractPlatformAccounts,
+  isInvalidHandle
 };

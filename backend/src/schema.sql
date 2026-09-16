@@ -29,13 +29,15 @@ CREATE TABLE IF NOT EXISTS social_accounts (
     entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
     platform TEXT NOT NULL,
     handle TEXT,
+    sheet_handle TEXT,
     profile_url TEXT,
     current_followers INTEGER DEFAULT 0,
     is_api_authorized INTEGER DEFAULT 0,
+    handle_source TEXT DEFAULT 'sheet',
     follower_source TEXT DEFAULT 'sheet',
     last_scraped_at TEXT,
     last_updated_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(entity_id, platform)
+    UNIQUE(entity_id, platform, handle)
 );
 
 CREATE TABLE IF NOT EXISTS sync_log (

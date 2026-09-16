@@ -1,7 +1,12 @@
 const db = require('../db');
 const { scrapeInstagramFollowers, isLikelyHandle } = require('./instagram');
+const { scrapeTikTokFollowers } = require('./tiktok');
+const { scrapeYouTubeFollowers } = require('./youtube');
 
-const DELAY_MS = Number(process.env.SCRAPE_DELAY_MS) || 2500;
+const getRandomDelay = () => {
+  const base = Number(process.env.SCRAPE_DELAY_MS) || 2500;
+  return base + Math.floor(Math.random() * 1500); // 2.5s - 4.0s jitter
+};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let running = false;
@@ -13,7 +18,7 @@ function recalculateEntityFollowers(entityId) {
     WHERE entity_id = ?
   `).get(entityId);
 
-  if (sumRow && sumRow.total > 0) {
+  if (sumRow && sumRow.total >= 0) {
     db.prepare(`
       UPDATE entities
       SET total_followers = ?
@@ -22,26 +27,61 @@ function recalculateEntityFollowers(entityId) {
   }
 }
 
-async function verifyInstagramAccount(identifier) {
+async function verifySocialAccount(identifier, { force = false } = {}) {
   let account;
   if (typeof identifier === 'number') {
-    account = db.prepare("SELECT * FROM social_accounts WHERE id = ?").get(identifier)
-      || db.prepare("SELECT * FROM social_accounts WHERE entity_id = ? AND platform = 'instagram'").get(identifier);
+    account = db.prepare("SELECT * FROM social_accounts WHERE id = ?").get(identifier);
+  } else if (typeof identifier === 'object' && identifier && identifier.id) {
+    account = db.prepare("SELECT * FROM social_accounts WHERE id = ?").get(identifier.id);
   } else if (typeof identifier === 'string') {
     const clean = identifier.replace(/^@/, '').trim();
-    account = db.prepare("SELECT * FROM social_accounts WHERE platform = 'instagram' AND LOWER(handle) = LOWER(?)").get(clean);
+    account = db.prepare("SELECT * FROM social_accounts WHERE LOWER(handle) = LOWER(?)").get(clean);
   }
+
   if (!account || !account.handle) {
-    return { success: false, reason: 'Account not found or no handle' };
+    return { success: false, reason: 'Account not found or has no handle' };
   }
 
-  if (!isLikelyHandle(account.handle)) {
-    return { success: false, reason: 'Invalid handle: ' + account.handle };
+  // If follower count is manually locked and force is not set, respect the data provenance lock!
+  if (account.follower_source === 'manual' && !force) {
+    return {
+      success: false,
+      reason: 'Follower count is manually locked (data provenance lock active)',
+      handle: account.handle,
+      currentFollowers: account.current_followers,
+      locked: true
+    };
   }
 
-  const liveCount = await scrapeInstagramFollowers(account.handle);
+  const platform = (account.platform || '').toLowerCase();
+  let liveCount = null;
+  let scrapeErr = null;
+
+  try {
+    if (platform === 'instagram') {
+      if (!isLikelyHandle(account.handle)) {
+        return { success: false, reason: 'Invalid Instagram handle: ' + account.handle };
+      }
+      liveCount = await scrapeInstagramFollowers(account.handle);
+    } else if (platform === 'tiktok') {
+      liveCount = await scrapeTikTokFollowers(account.handle);
+    } else if (platform === 'youtube') {
+      liveCount = await scrapeYouTubeFollowers(account.handle);
+    } else {
+      return { success: false, reason: 'Unsupported scraping platform: ' + platform };
+    }
+  } catch (err) {
+    scrapeErr = err;
+  }
+
   if (!liveCount) {
-    return { success: false, reason: 'Could not fetch live followers from Instagram', handle: account.handle };
+    // Preserve existing sheet count - never overwrite with null or zero
+    return {
+      success: false,
+      reason: scrapeErr ? scrapeErr.message : `Could not fetch live followers from ${platform}`,
+      handle: account.handle,
+      currentFollowers: account.current_followers
+    };
   }
 
   const oldFollowers = account.current_followers;
@@ -62,6 +102,7 @@ async function verifyInstagramAccount(identifier) {
 
   return {
     success: true,
+    platform,
     handle: account.handle,
     differed,
     oldFollowers,
@@ -72,102 +113,117 @@ async function verifyInstagramAccount(identifier) {
   };
 }
 
-async function verifyDiscrepantInstagramAccounts(limit = 20) {
+async function verifyInstagramAccount(identifier) {
+  return verifySocialAccount(identifier);
+}
+
+async function verifyDiscrepantAccounts(platforms = ['youtube', 'tiktok', 'instagram'], limit = 20) {
+  const placeholders = platforms.map(() => '?').join(',');
   const accounts = db.prepare(`
-    SELECT id, entity_id, handle, current_followers
+    SELECT id, entity_id, platform, handle, current_followers
     FROM social_accounts
-    WHERE platform = 'instagram'
+    WHERE platform IN (${placeholders})
       AND handle IS NOT NULL
       AND TRIM(handle) != ''
-    ORDER BY current_followers DESC
+      AND follower_source != 'manual'
+      AND (current_followers = 0 OR follower_source = 'sheet')
+    ORDER BY current_followers ASC, id ASC
     LIMIT ?
-  `).all(limit);
+  `).all(...platforms, limit);
 
   const results = [];
   for (const acc of accounts) {
-    if (!isLikelyHandle(acc.handle)) continue;
     try {
-      const res = await verifyInstagramAccount(acc.id);
+      const res = await verifySocialAccount(acc.id);
       results.push(res);
-      await sleep(1200);
+      await sleep(1500 + Math.floor(Math.random() * 1000));
     } catch (err) {
       results.push({ success: false, handle: acc.handle, error: err.message });
-      if (err.status === 429) break;
+      if (err.status === 429 || err.status === 302) break;
     }
   }
   return results;
 }
 
-async function enrichInstagramFollowers() {
+async function verifyDiscrepantInstagramAccounts(limit = 20) {
+  return verifyDiscrepantAccounts(['instagram'], limit);
+}
+
+async function enrichAllSocialFollowers(platforms = ['youtube', 'tiktok', 'instagram']) {
   if (running) {
-    console.warn('[enrich] Instagram enrichment already running; skipping overlapping job');
+    console.warn('[enrich] Social enrichment already running; skipping overlapping job');
     return { skipped: true, scraped: 0, failed: 0, updated: 0 };
   }
 
   running = true;
-  const stats = { scraped: 0, failed: 0, updated: 0, skippedInvalid: 0 };
+  const stats = { scraped: 0, failed: 0, updated: 0, skippedLocked: 0, skippedInvalid: 0 };
 
   try {
+    const placeholders = platforms.map(() => '?').join(',');
     const accounts = db.prepare(`
-      SELECT id, entity_id, handle, current_followers
+      SELECT id, entity_id, platform, handle, current_followers, follower_source
       FROM social_accounts
-      WHERE platform = 'instagram'
+      WHERE platform IN (${placeholders})
         AND handle IS NOT NULL
         AND TRIM(handle) != ''
-    `).all();
+      ORDER BY current_followers ASC, id ASC
+    `).all(...platforms);
 
-    console.log('[enrich] Starting Instagram scrape for ' + accounts.length + ' accounts');
+    console.log(`[enrich] Starting scrape for ${accounts.length} accounts across [${platforms.join(', ')}]`);
 
     for (let i = 0; i < accounts.length; i++) {
       const account = accounts[i];
 
-      if (!isLikelyHandle(account.handle)) {
+      // Protect manually locked follower counts
+      if (account.follower_source === 'manual') {
+        stats.skippedLocked++;
+        continue;
+      }
+
+      if (account.platform === 'instagram' && !isLikelyHandle(account.handle)) {
         stats.skippedInvalid++;
         continue;
       }
 
-      if (i > 0) await sleep(DELAY_MS);
+      if (i > 0) await sleep(getRandomDelay());
 
       try {
-        const liveCount = await scrapeInstagramFollowers(account.handle);
-        stats.scraped++;
-
-        if (!liveCount) {
+        const res = await verifySocialAccount(account.id);
+        if (res.success) {
+          stats.scraped++;
+          if (res.differed) stats.updated++;
+          console.log(`[enrich] ${account.platform} @${account.handle} -> ${res.newFollowers}`);
+        } else {
           stats.failed++;
-          continue;
         }
-
-        db.prepare(`
-          UPDATE social_accounts
-          SET current_followers = ?,
-              follower_source = 'scraped',
-              last_scraped_at = datetime('now'),
-              last_updated_at = datetime('now')
-          WHERE id = ?
-        `).run(liveCount, account.id);
-
-        recalculateEntityFollowers(account.entity_id);
-        stats.updated++;
-        console.log('[enrich] @' + account.handle + ' -> ' + liveCount);
       } catch (err) {
         stats.failed++;
         if (err.status === 429) {
-          console.warn('[enrich] Rate limited; backing off 10s before continuing');
-          await sleep(10000);
+          console.warn('[enrich] Rate limited (429); backing off 15s before continuing');
+          await sleep(15000);
+        } else if (err.status === 302 && account.platform === 'instagram') {
+          console.warn('[enrich] Instagram 302 login wall encountered; continuing other platforms');
         }
       }
     }
 
-    console.log('[enrich] Instagram scrape complete:', stats);
+    console.log('[enrich] Social scrape complete:', stats);
     return stats;
   } finally {
     running = false;
   }
 }
 
+async function enrichInstagramFollowers() {
+  return enrichAllSocialFollowers(['instagram']);
+}
+
 module.exports = {
+  enrichAllSocialFollowers,
   enrichInstagramFollowers,
   recalculateEntityFollowers,
+  verifySocialAccount,
   verifyInstagramAccount,
+  verifyDiscrepantAccounts,
   verifyDiscrepantInstagramAccounts
 };
