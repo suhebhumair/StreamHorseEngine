@@ -2,25 +2,49 @@
 node_modules/
 */node_modules/
 
-# Environment variables & secrets (CRITICAL)
+# Environment variables, secrets & credentials (CRITICAL - keep .env.example tracked)
 .env
 .env.*
-*.json
-!package*.json
-!tsconfig*.json
-
-# SQLite database files & logs
-backend/data/*.db*
-*.sqlite
-*.sqlite3
-*.log
+!.env.example
+backend/.env
+frontend/.env
+backend/credentials.json
+credentials.json
+*.pem
+*.key
 
 # Build artifacts & Vite
 frontend/dist/
+frontend/build/
 dist/
+.vite/
+*.tsbuildinfo
+
+# Local runtime backups, WAL files, logs & OS/IDE artifacts
+backups/
+backend/backups/
+*.db-wal
+*.db-shm
+*.db.pre_verification_backup
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
+tmp/
+temp/
 
-# Any extra files
-
+# Generated scratch outputs, handoff bundles & one-off reports
+dist_handoff/
+output/
+VERIFY DB WITH THIS/
+*_REPORT.md
+*_BENCHMARK.md
+DATA_VERIFICATION_AUDIT.md
+HANDOFF_GUIDE.md
+record*.txt
 *.csv
+!archive/**/*.csv

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   extractCleanHandle,
+  extractPlatformAccounts,
   formatProfileUrl,
   parseFollowerNumber,
   parseImpressions,
@@ -86,4 +87,13 @@ test('deriveCategory - categorizes creators based on disciplines and names', () 
   assert.equal(deriveCategory('Rodeo barrel racing and showjumping', 'Cowgirl Athlete'), 'Rodeo & Western Performance');
   assert.equal(deriveCategory('Horsemanship clinician and liberty training', 'Master Trainer'), 'Training & Horsemanship');
   assert.equal(deriveCategory('Lifestyle vlogger and social content creator', 'Horse Journey'), 'Creator / Influencer');
+});
+
+test('extractPlatformAccounts - extracts multiple accounts without @ symbols', () => {
+  const accounts = extractPlatformAccounts('equestriankasiabukowska (55k), kasia_bukowska_art (14.6k)', 'instagram');
+  assert.equal(accounts.length, 2);
+  assert.equal(accounts[0].handle, 'equestriankasiabukowska');
+  assert.equal(accounts[0].followers, 55000);
+  assert.equal(accounts[1].handle, 'kasia_bukowska_art');
+  assert.equal(accounts[1].followers, 14600);
 });

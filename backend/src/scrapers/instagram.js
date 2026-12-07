@@ -1,8 +1,4 @@
-const USER_AGENTS = [
-  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-  'WhatsApp/2.23.8.76',
-  'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-];
+const { BOT_PREVIEW_USER_AGENTS: USER_AGENTS } = require('./constants');
 
 function decodeEntities(str) {
   return String(str)
@@ -105,6 +101,22 @@ const RESERVED_HANDLES = new Set([
   'personal', 'personally', 'many', 'some', 'accounts', 'account', 'page'
 ]);
 
+function cleanInstagramHandle(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  let clean = raw.trim();
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    try {
+      const url = new URL(clean);
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length > 0) {
+        clean = parts[0];
+      }
+    } catch {}
+  }
+  clean = clean.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '').trim();
+  return clean.length > 0 ? clean : null;
+}
+
 function isLikelyHandle(handle) {
   if (!handle || typeof handle !== 'string') return false;
   const clean = handle.replace(/^[@#]+/, '').replace(/[.,:;!?)"']+$/, '').trim().toLowerCase();
@@ -116,16 +128,29 @@ function isLikelyHandle(handle) {
 }
 
 async function fetchProfileHtml(url, userAgent) {
+  const headers = {
+    'User-Agent': userAgent,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
+
+  const sessionId = process.env.INSTAGRAM_SESSION_ID;
+  if (sessionId) {
+    headers['Cookie'] = `sessionid=${sessionId};`;
+  }
+
   const response = await fetch(url, {
     method: 'GET',
     redirect: 'follow',
-    headers: {
-      'User-Agent': userAgent,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
+    headers,
     signal: AbortSignal.timeout(15000),
   });
+
+  if (response.status === 404) {
+    const err = new Error('Instagram account not found (404)');
+    err.status = 404;
+    throw err;
+  }
 
   // Check 302 Found redirect to login wall
   if (response.url && response.url.includes('/accounts/login')) {
@@ -134,9 +159,9 @@ async function fetchProfileHtml(url, userAgent) {
     throw err;
   }
 
-  if (response.status === 429) {
-    const err = new Error('Instagram rate limited (429)');
-    err.status = 429;
+  if (response.status === 403 || response.status === 429 || response.status === 999) {
+    const err = new Error(`Instagram bot wall/rate limited (${response.status})`);
+    err.status = response.status;
     throw err;
   }
 
@@ -150,8 +175,44 @@ async function fetchProfileHtml(url, userAgent) {
 }
 
 async function scrapeInstagramFollowers(handle) {
-  if (!isLikelyHandle(handle)) return null;
-  const clean = handle.replace(/^@/, '').trim();
+  const clean = cleanInstagramHandle(handle);
+  if (!clean || !isLikelyHandle(clean)) return null;
+
+  const sessionId = process.env.INSTAGRAM_SESSION_ID;
+
+  // 1. If session cookie is provided, attempt the direct Web Profile Info API
+  if (sessionId) {
+    try {
+      const apiUrl = 'https://www.instagram.com/api/v1/users/web_profile_info/?username=' + encodeURIComponent(clean);
+      const apiRes = await fetch(apiUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'X-IG-App-ID': '936619743392459',
+          'Accept': 'application/json',
+          'Cookie': `sessionid=${sessionId};`
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+
+      if (apiRes.status === 404) {
+        const err = new Error('Instagram account not found (404)');
+        err.status = 404;
+        throw err;
+      }
+
+      if (apiRes.ok) {
+        const json = await apiRes.json();
+        const count = json?.data?.user?.edge_followed_by?.count;
+        if (typeof count === 'number' && count >= 0) {
+          return count;
+        }
+      }
+    } catch (err) {
+      if (err.status === 404) throw err;
+      // Fall through to public HTML parsing if API fails
+    }
+  }
+
   const url = 'https://www.instagram.com/' + encodeURIComponent(clean) + '/';
 
   let lastError = null;
@@ -179,7 +240,7 @@ async function scrapeInstagramFollowers(handle) {
       lastError = new Error('No follower count in OpenGraph tags or JSON-LD');
     } catch (err) {
       lastError = err;
-      if (err.status === 429 || err.status === 302) throw err;
+      if (err.status === 403 || err.status === 429 || err.status === 999 || err.status === 302) throw err;
     }
   }
 
@@ -193,4 +254,5 @@ module.exports = {
   extractMetaDescriptions,
   extractJsonLdFollowerCount,
   isLikelyHandle,
+  cleanInstagramHandle
 };

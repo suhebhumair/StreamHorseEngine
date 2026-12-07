@@ -16,7 +16,9 @@ test('parseSubscriberString - YouTube subscriber counts with multipliers', () =>
 test('cleanYouTubeHandle - cleans URLs and handle strings', () => {
   assert.strictEqual(cleanYouTubeHandle('@HangingHorses'), 'HangingHorses');
   assert.strictEqual(cleanYouTubeHandle('https://www.youtube.com/@HangingHorses'), 'HangingHorses');
+  assert.strictEqual(cleanYouTubeHandle('https://www.youtube.com/@HangingHorses/featured'), 'HangingHorses');
   assert.strictEqual(cleanYouTubeHandle('https://youtube.com/channel/UC1234567890123456789012'), 'UC1234567890123456789012');
+  assert.strictEqual(cleanYouTubeHandle('https://youtube.com/channel/UC1234567890123456789012/videos'), 'UC1234567890123456789012');
 });
 
 test('parseTikTokCount - TikTok follower counts', () => {

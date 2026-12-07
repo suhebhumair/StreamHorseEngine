@@ -1,8 +1,5 @@
-const USER_AGENTS = [
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
-  'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36',
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
-];
+const { MOBILE_USER_AGENTS, DESKTOP_USER_AGENTS } = require('./constants');
+const USER_AGENTS = [...MOBILE_USER_AGENTS, ...DESKTOP_USER_AGENTS];
 
 function parseTikTokCount(str) {
   if (!str) return null;
@@ -74,10 +71,14 @@ async function scrapeTikTokFollowers(handleOrUrl) {
         signal: AbortSignal.timeout(15000),
       });
 
-      if (response.status === 404) return null;
-      if (response.status === 429) {
-        const err = new Error('TikTok rate limited (429)');
-        err.status = 429;
+      if (response.status === 404) {
+        const err = new Error('TikTok profile not found (404)');
+        err.status = 404;
+        throw err;
+      }
+      if (response.status === 403 || response.status === 429 || response.status === 999) {
+        const err = new Error(`TikTok bot wall/rate limited (${response.status})`);
+        err.status = response.status;
         throw err;
       }
 
@@ -134,11 +135,25 @@ async function scrapeTikTokFollowers(handleOrUrl) {
       }
     } catch (err) {
       lastError = err;
-      if (err.status === 429 || err.status === 302) throw err;
+      if (err.status === 403 || err.status === 429 || err.status === 999 || err.status === 302) break;
     }
   }
 
-  if (lastError && (lastError.status === 429 || lastError.status === 302)) throw lastError;
+  // Fallback to TikTok oEmbed endpoint (works even when profile HTML hits bot wall)
+  try {
+    const oembedRes = await fetch(
+      `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`,
+      { signal: AbortSignal.timeout(7000) }
+    );
+    if (oembedRes.ok) {
+      const oembedData = await oembedRes.json();
+      if (oembedData && (oembedData.author_name || oembedData.title)) {
+        return { verifiedActive: true, handle: clean };
+      }
+    }
+  } catch {}
+
+  if (lastError && [403, 404, 429, 999, 302].includes(lastError.status)) throw lastError;
   return null;
 }
 

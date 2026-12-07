@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS entities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_row_number INTEGER UNIQUE,
+    source_row_number INTEGER,
     entity_type TEXT NOT NULL DEFAULT 'creator',
     name TEXT NOT NULL,
     email TEXT,
@@ -12,16 +12,64 @@ CREATE TABLE IF NOT EXISTS entities (
     address_raw TEXT,
     city TEXT,
     state TEXT,
+    state_region TEXT,
     country TEXT,
     disciplines TEXT,
+    sheet_disciplines TEXT,
+    disciplines_source TEXT DEFAULT 'auto',
     category_tag TEXT DEFAULT 'Creator / Influencer',
     category_source TEXT DEFAULT 'auto_corrected',
     content_mediums TEXT,
     gender TEXT,
     ethnicity TEXT,
     partnership_status TEXT DEFAULT 'applied',
+    source_sheet TEXT DEFAULT 'Form Responses 1',
+    sync_state TEXT DEFAULT 'scraped_from_sheet',
+    is_locked INTEGER DEFAULT 0,
+    manual_lock INTEGER DEFAULT 0,
+    locked_fields TEXT DEFAULT NULL,
+    review_status TEXT DEFAULT 'needs_review',
+    livestream_url TEXT,
+    timezone TEXT,
+    start_date TEXT,
+    health_status TEXT DEFAULT 'healthy',
+    health_issue TEXT,
+    raw_scraper_payload TEXT,
+    date_applied TEXT,
+    funnel_color TEXT DEFAULT 'NONE',
+    funnel_status_text TEXT,
+    had_first_call INTEGER DEFAULT 0,
+    sent_terms INTEGER DEFAULT 0,
+    agreed_terms INTEGER DEFAULT 0,
+    agreed_terms_raw TEXT,
+    had_second_call INTEGER DEFAULT 0,
+    sent_requirements INTEGER DEFAULT 0,
+    confirmed_requirements INTEGER DEFAULT 0,
+    signed_exclusive INTEGER DEFAULT 0,
+    funnel_stage TEXT DEFAULT 'just_applied',
+    funnel_stage_label TEXT DEFAULT 'Just Applied',
+    funnel_progress INTEGER DEFAULT 10,
+    funnel_notes TEXT,
+    funnel_updated_at TEXT DEFAULT (datetime('now')),
+    website_url TEXT DEFAULT NULL,
+    domain_authority INTEGER DEFAULT NULL,
+    monthly_pageviews INTEGER DEFAULT NULL,
+    industry_sector TEXT DEFAULT NULL,
+    is_trusted_source INTEGER DEFAULT 0,
+    world_tags TEXT DEFAULT NULL,
+    niche_tags TEXT DEFAULT NULL,
+    horse_creator_score INTEGER DEFAULT NULL,
+    post_profile_verified INTEGER DEFAULT 0,
+    post_deliverables_submitted INTEGER DEFAULT 0,
+    exclusivity_status TEXT DEFAULT 'none',
+    brand_survey TEXT DEFAULT NULL,
+    brand_survey_json TEXT DEFAULT NULL,
+    brand_survey_completed INTEGER DEFAULT 0,
     total_followers INTEGER DEFAULT 0,
-    monthly_impressions INTEGER DEFAULT 0,
+    monthly_impressions INTEGER DEFAULT 10000,
+    business_status TEXT DEFAULT 'active',
+    defunct_reason TEXT,
+    updated_at TEXT DEFAULT NULL,
     first_synced_at TEXT DEFAULT (datetime('now')),
     last_synced_at TEXT DEFAULT (datetime('now'))
 );
@@ -37,8 +85,12 @@ CREATE TABLE IF NOT EXISTS social_accounts (
     is_api_authorized INTEGER DEFAULT 0,
     handle_source TEXT DEFAULT 'sheet',
     follower_source TEXT DEFAULT 'sheet',
+    is_unreachable INTEGER DEFAULT 0,
+    unreachable_reason TEXT,
+    proof_type TEXT,
     last_scraped_at TEXT,
     last_updated_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT NULL,
     UNIQUE(entity_id, platform, handle)
 );
 
@@ -52,3 +104,46 @@ CREATE TABLE IF NOT EXISTS sync_log (
     status TEXT,
     error_message TEXT
 );
+
+CREATE TABLE IF NOT EXISTS backup_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    backup_name TEXT NOT NULL,
+    backup_dir TEXT,
+    db_dump_file TEXT,
+    raw_scraper_file TEXT,
+    records_count INTEGER DEFAULT 0,
+    file_size_bytes INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'success',
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS cohort_enrichment_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT DEFAULT (datetime('now')),
+    finished_at TEXT,
+    status TEXT,
+    summary_json TEXT
+);
+
+CREATE TABLE IF NOT EXISTS discovered_creators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    primary_platform TEXT NOT NULL,
+    handle TEXT NOT NULL,
+    channel_id TEXT,
+    profile_url TEXT,
+    followers INTEGER DEFAULT 0,
+    total_posts INTEGER DEFAULT 0,
+    world_name TEXT DEFAULT 'Life',
+    category_tag TEXT DEFAULT 'Creator / Influencer',
+    niche_tags TEXT,
+    bio TEXT,
+    platforms_json TEXT,
+    score INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'pending_review',
+    approved_entity_id INTEGER,
+    discovered_at TEXT DEFAULT (datetime('now')),
+    reviewed_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_discovered_platform_handle
+    ON discovered_creators(primary_platform, LOWER(TRIM(handle)));
