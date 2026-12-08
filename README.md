@@ -88,7 +88,35 @@ StreamHorse Engine boots immediately out of the box without any keys. When you a
 
 ---
 
-## 4. How to Give Feedback or Report Bugs on GitHub (No Coding Needed)
+## 4. Remote Tablet Access (Free via ngrok)
+
+Need to share StreamHorse Engine with Lewis's tablet while it runs on Thomas's Windows laptop? You can expose the app over a single secure HTTPS link for free using **ngrok**—no servers, port-forwarding, or paid hosting required.
+
+### One-Time Setup on Thomas's Laptop (~5 minutes)
+1. Go to **[https://ngrok.com/](https://ngrok.com/)** and create a free account.
+2. Download **ngrok for Windows** from **[https://ngrok.com/download](https://ngrok.com/download)** and install it (or unzip `ngrok.exe` into a folder in your Windows `PATH`, such as `C:\Windows\System32` or a `ngrok` folder added to PATH).
+3. In your ngrok dashboard, copy your personal authtoken command:
+   ```text
+   ngrok config add-authtoken <your_token_here>
+   ```
+   Open **Command Prompt** (`cmd`), paste that command once, and press **Enter**.
+4. **Free plan note:** ngrok's free plan automatically assigns **one permanent HTTPS link** (e.g., `https://your-name.ngrok-free.dev`) that **stays the same every time you restart**—no paid plan required. It includes **20,000 requests/month** and **1 GB transfer/month**, which is plenty for daily team use.
+
+### How to Share With Lewis's Tablet Anytime
+1. First, double-click **`StreamHorse Engine.bat`** and wait until the app opens on Thomas's laptop.
+2. Next, double-click **`Start_Remote_Tablet_Access.bat`**.
+3. Copy the `https://....ngrok-free.dev` link shown in that window and send it to Lewis.
+   - *Tip:* Lewis can bookmark that link or **Add to Home Screen** on his tablet so it opens like an app (the URL stays the same every session).
+4. **First-time weekly "Visit Site" screen:** The first time Lewis opens the link each week, ngrok shows a blue **"Visit Site"** button. This is a normal one-time security notice on ngrok's free plan—tapping **Visit Site** loads StreamHorse Engine and hides the notice for 7 days.
+5. **Keeping access active / turning it off:** Thomas's laptop must stay awake and **`Start_Remote_Tablet_Access.bat`** must stay open while Lewis is using the app. Closing the `Start_Remote_Tablet_Access.bat` window immediately turns off external tablet access.
+
+### Note on Connecting OAuth Accounts
+- For **Audience & KPIs**, we recommend connecting your **YouTube, Meta (Facebook/Instagram/Threads), LinkedIn, TikTok, and X** admin accounts directly on Thomas's laptop first (via `http://localhost:5173`), because OAuth providers check exact callback URLs.
+- Once connected on Thomas's laptop, Lewis can view all metrics, switch workspaces, export sponsor CSV reports, and click **Sync Connected Channels** freely from his tablet.
+
+---
+
+## 5. How to Give Feedback or Report Bugs on GitHub (No Coding Needed)
 
 1. Open this repository on GitHub in your browser.
 2. Click the **`Issues`** tab near the top of the page.
@@ -101,7 +129,7 @@ StreamHorse Engine boots immediately out of the box without any keys. When you a
 
 ---
 
-## 5. Data Safety, Backups & Troubleshooting
+## 6. Data Safety, Backups & Troubleshooting
 
 - **Database Location:** All CRM, YouTube Studio, and O&O Analytics snapshot data lives locally in `backend/data/network.db` (SQLite WAL mode). If you ever download a fresh ZIP copy of the app, keep a copy of your existing `backend/data/network.db` file and drop it into `backend/data/` in the new folder.
 - **Automated & Manual Backups:** Weekly cohort backups are saved in `backend/backups/` and can also be exported or merged across devices from **Data & Admin -> Backups & USB Sync**.

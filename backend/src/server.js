@@ -10,7 +10,13 @@ const { syncFromSheet } = require('./sync');
 const { createCohortBackup } = require('./backup');
 
 const app = express();
-app.use(cors());
+app.set('trust proxy', 1);
+app.use(cors({
+  origin: true,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning']
+}));
 app.use(express.json());
 
 app.use('/api/oo', ooAnalyticsRoutes);

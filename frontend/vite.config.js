@@ -6,10 +6,12 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app'],
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
         changeOrigin: true,
+        xfwd: true,
         configure: (proxy) => {
           proxy.on('error', (err, _req, res) => {
             if (res && !res.headersSent) {

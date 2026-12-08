@@ -1,3 +1,5 @@
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const db = require('../db');
 const {
@@ -100,9 +102,14 @@ router.get('/callback/:platform', async (req, res) => {
       syncSummary = await syncPlatformSnapshot(platform);
     } catch {}
 
+    const reqHost = req.get('host') || '';
+    const isLocalBackend = /^localhost(?::\d+)?$/i.test(reqHost) || /^127\.0\.0\.1(?::\d+)?$/i.test(reqHost);
+    const hasDist = fs.existsSync(path.resolve(__dirname, '../../../frontend/dist'));
     const frontendRedirect = process.env.FRONTEND_URL
       ? `${process.env.FRONTEND_URL.replace(/\/+$/, '')}/?tab=audience&connected=${encodeURIComponent(platform)}`
-      : `http://localhost:5173/?tab=audience&connected=${encodeURIComponent(platform)}`;
+      : isLocalBackend && !hasDist
+      ? `http://localhost:5173/?tab=audience&connected=${encodeURIComponent(platform)}`
+      : `/?tab=audience&connected=${encodeURIComponent(platform)}`;
 
     return res.send(`
       <!doctype html>
